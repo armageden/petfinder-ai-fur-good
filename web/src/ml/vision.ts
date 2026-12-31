@@ -35,6 +35,16 @@ const IMAGE_SIZE = 224;
 let cachedSession: ort.InferenceSession | null = null;
 let cachedUrl: string | null = null;
 
+export function sanitizePetName(raw: string): string {
+  // Strip UTF-8-as-Latin-1/CP-1252 mojibake and emoji bytes from legacy CSV names
+  // so HTML and Canvas serif fonts render legible text with zero broken glyphs.
+  const cleaned = (raw ?? '')
+    .replace(/[^A-Za-z0-9 '&.,#-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || 'Shelter Rescue';
+}
+
 function sigmoid(x: number): number {
   return 1.0 / (1.0 + Math.exp(-Math.max(-50, Math.min(50, x))));
 }

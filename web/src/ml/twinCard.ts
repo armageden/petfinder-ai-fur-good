@@ -1,4 +1,5 @@
 import type { ShelterTwinRecord } from './types';
+import { sanitizePetName } from './vision';
 
 export interface TwinCardOptions {
   userImg: HTMLImageElement;
@@ -71,7 +72,12 @@ export function renderTwinImpactCard(canvas: HTMLCanvasElement, opts: TwinCardOp
 
   ctx.fillStyle = '#112A22';
   ctx.font = '500 50px "Newsreader", Georgia, serif';
-  ctx.fillText(`${opts.donorPetName} funded ${opts.twin.name}`, 436, 260, 710);
+  ctx.fillText(
+    `${sanitizePetName(opts.donorPetName)} funded ${sanitizePetName(opts.twin.name)}`,
+    436,
+    260,
+    710
+  );
 
   ctx.fillStyle = '#4C635B';
   ctx.font = '400 26px "Plus Jakarta Sans", system-ui, sans-serif';

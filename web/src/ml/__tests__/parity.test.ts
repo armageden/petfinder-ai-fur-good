@@ -7,7 +7,7 @@ import {
   predictAdoptionFromJson,
   predictFraudFromJson,
 } from '../lgbm';
-import { hammingDistanceHex } from '../vision';
+import { hammingDistanceHex, sanitizePetName } from '../vision';
 import type { AdoptionInput, AdoptionModelArtifact, FraudModelArtifact } from '../types';
 
 const webRoot = resolve(__dirname, '../../..');
@@ -52,5 +52,11 @@ describe('Python ↔ TypeScript ML Parity', () => {
     expect(hammingDistanceHex('000000000000000f', '0000000000000000')).toBe(4);
     expect(hammingDistanceHex('ffffffffffffffff', '0000000000000000')).toBe(64);
     expect(hammingDistanceHex('0123456789abcdef', '0123456789abcdff')).toBe(1);
+  });
+
+  it('sanitizes mojibake bytes in legacy PetFinder CSV pet names', () => {
+    expect(sanitizePetName('ðŸ’°ðŸ ¾88ðŸ ¾ðŸ’°FattFatt')).toBe('88 FattFatt');
+    expect(sanitizePetName('Momma')).toBe('Momma');
+    expect(sanitizePetName('ðŸ ¾ðŸ ¾')).toBe('Shelter Rescue');
   });
 });

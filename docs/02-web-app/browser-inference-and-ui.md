@@ -17,6 +17,7 @@ symbols:
   - predictAdoptionFromJson
   - predictFraudFromJson
   - runVisionInference
+  - sanitizePetName
   - solveHashcashPoW
   - renderTwinImpactCard
   - ShelterTwinStudio
@@ -37,6 +38,7 @@ last_verified: 2026-12-31
 - **Honest UI badges:** `App` reads `artifact_origin` directly and displays a synthetic banner for `smoke_test_synthetic` artifacts.
 - **Embed mode:** Query parameter `?embed=widget` mounts only `ListingWidgetSandbox` for PetFinder.my iframe previews.
 - **Simulated payments only:** Checkout displays DuitNow QR vs Stripe MY splits without real charges or card inputs.
+- **Name sanitization:** `sanitizePetName` strips UTF-8-as-Latin-1 mojibake and emoji bytes from legacy PetFinder CSV names before rendering cards or Canvas PNGs.
 
 ## Change Impact
 

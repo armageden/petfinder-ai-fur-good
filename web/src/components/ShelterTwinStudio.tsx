@@ -5,6 +5,7 @@ import {
 } from '../ml/twinCard';
 import {
   runVisionInference,
+  sanitizePetName,
   type RankedShelterTwin,
   type VisionAnalysisResult,
 } from '../ml/vision';
@@ -281,6 +282,7 @@ export function ShelterTwinStudio({ twinIndex, onnxUrl }: ShelterTwinStudioProps
                     </div>
                     {result.topTwins.map((item) => {
                       const isSel = selectedTwin?.pet.pet_id === item.pet.pet_id;
+                      const displayName = sanitizePetName(item.pet.name);
                       return (
                         <div
                           key={item.pet.pet_id}
@@ -289,7 +291,7 @@ export function ShelterTwinStudio({ twinIndex, onnxUrl }: ShelterTwinStudioProps
                           <div className="row-between">
                             <div>
                               <strong style={{ fontFamily: 'var(--font-serif)', fontSize: 19 }}>
-                                {item.pet.name}
+                                {displayName}
                               </strong>{' '}
                               <span className="muted small">
                                 {item.pet.species}, {item.pet.age_months}m · {item.pet.pet_id}
@@ -322,7 +324,7 @@ export function ShelterTwinStudio({ twinIndex, onnxUrl }: ShelterTwinStudioProps
                     {selectedTwin && (
                       <div className="row-between panel-tint">
                         <div>
-                          <strong>Sponsor {selectedTwin.pet.name}</strong>
+                          <strong>Sponsor {sanitizePetName(selectedTwin.pet.name)}</strong>
                           <p className="small muted">
                             Simulated micro-sponsorship unlocks a shareable Twin Impact Card.
                           </p>
@@ -379,7 +381,7 @@ export function ShelterTwinStudio({ twinIndex, onnxUrl }: ShelterTwinStudioProps
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Simulated checkout">
           <div className="modal-card">
             <div className="row-between">
-              <h3 className="section-title">Sponsor {selectedTwin.pet.name}</h3>
+              <h3 className="section-title">Sponsor {sanitizePetName(selectedTwin.pet.name)}</h3>
               <button
                 type="button"
                 className="btn btn-outline"
