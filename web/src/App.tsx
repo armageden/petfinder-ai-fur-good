@@ -118,10 +118,11 @@ export function App() {
 
       <header className="site-header">
         <div className="brand-block">
-          <h1>FurFund AI</h1>
+          <h1>PawTwin AI</h1>
           <p>
             Browser-native rescue micro-funding, calibrated long-stay risk, and Shelter Twin
-            matching for PetFinder.my, shelters, and rescuers.
+            matching. Contest entry for PetFinder.my AI Fur Good (not an official PetFinder.my
+            service).
           </p>
         </div>
         <div className="runtime-pill">
@@ -165,6 +166,7 @@ export function App() {
         <ShelterTwinStudio
           twinIndex={artifacts.twinIndex}
           onnxUrl={`${artBase}/pawpularity_multitask.onnx`}
+          normalization={artifacts.manifest.summaries.vision_val.normalization ?? 'minus_one_one'}
         />
       )}
       {tab === 'widget' && <ListingWidgetSandbox adoptionModel={artifacts.adoptionModel} />}
@@ -173,6 +175,7 @@ export function App() {
           fraudModel={artifacts.fraudModel}
           twinIndex={artifacts.twinIndex}
           onnxUrl={`${artBase}/pawpularity_multitask.onnx`}
+          normalization={artifacts.manifest.summaries.vision_val.normalization ?? 'minus_one_one'}
         />
       )}
       {tab === 'audit' && (

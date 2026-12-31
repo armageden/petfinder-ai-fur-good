@@ -33,6 +33,7 @@ class DatasetPaths:
     pawpularity_csv: Path | None
     pawpularity_images_dir: Path | None
     source: str
+    adoption_sentiment_dir: Path | None = None
 
 
 def _first_existing(candidates: list[Path]) -> Path | None:
@@ -57,6 +58,7 @@ def discover_datasets(data_dir: Path | None = None) -> DatasetPaths:
 
     adoption_csv: Path | None = None
     adoption_images_dir: Path | None = None
+    adoption_sentiment_dir: Path | None = None
     pawpularity_csv: Path | None = None
     pawpularity_images_dir: Path | None = None
 
@@ -76,6 +78,12 @@ def discover_datasets(data_dir: Path | None = None) -> DatasetPaths:
                     [
                         adoption_csv.parent / "train_images",
                         root / "petfinder-adoption-prediction" / "train_images",
+                    ]
+                )
+                adoption_sentiment_dir = _first_existing(
+                    [
+                        adoption_csv.parent / "train_sentiment",
+                        root / "petfinder-adoption-prediction" / "train_sentiment",
                     ]
                 )
         if pawpularity_csv is None:
@@ -109,6 +117,9 @@ def discover_datasets(data_dir: Path | None = None) -> DatasetPaths:
                     adoption_images_dir = _first_existing(
                         [csv_path.parent / "train_images", csv_path.parent.parent / "train_images"]
                     )
+                    adoption_sentiment_dir = _first_existing(
+                        [csv_path.parent / "train_sentiment", csv_path.parent.parent / "train_sentiment"]
+                    )
                 if pawpularity_csv is None and "Pawpularity" in header_cols:
                     pawpularity_csv = csv_path
                     pawpularity_images_dir = _first_existing(
@@ -122,6 +133,7 @@ def discover_datasets(data_dir: Path | None = None) -> DatasetPaths:
     return DatasetPaths(
         adoption_csv=adoption_csv,
         adoption_images_dir=adoption_images_dir,
+        adoption_sentiment_dir=adoption_sentiment_dir,
         pawpularity_csv=pawpularity_csv,
         pawpularity_images_dir=pawpularity_images_dir,
         source="discovered" if (adoption_csv or pawpularity_csv) else "missing",

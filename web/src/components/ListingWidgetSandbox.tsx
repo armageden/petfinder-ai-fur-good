@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { extractAdoptionFeatures, predictAdoptionFromJson } from '../ml/lgbm';
+import { extractAdoptionFeaturesForModel, predictAdoptionFromJson } from '../ml/lgbm';
 import type { AdoptionInput, AdoptionModelArtifact } from '../ml/types';
 
 interface ListingWidgetSandboxProps {
@@ -35,7 +35,7 @@ export function ListingWidgetSandbox({
   const [copied, setCopied] = useState(false);
 
   const prediction = useMemo(() => {
-    const feats = extractAdoptionFeatures(pet);
+    const feats = extractAdoptionFeaturesForModel(pet, adoptionModel);
     return predictAdoptionFromJson(adoptionModel, feats);
   }, [adoptionModel, pet]);
 

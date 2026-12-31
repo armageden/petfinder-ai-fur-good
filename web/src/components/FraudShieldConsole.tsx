@@ -7,6 +7,7 @@ interface FraudShieldConsoleProps {
   fraudModel: FraudModelArtifact;
   twinIndex: ShelterTwinIndex;
   onnxUrl: string;
+  normalization?: 'imagenet' | 'minus_one_one';
 }
 
 const PRESETS: Record<string, { label: string; vec: number[] }> = {
@@ -28,7 +29,7 @@ const PRESETS: Record<string, { label: string; vec: number[] }> = {
   },
 };
 
-export function FraudShieldConsole({ fraudModel, twinIndex, onnxUrl }: FraudShieldConsoleProps) {
+export function FraudShieldConsole({ fraudModel, twinIndex, onnxUrl, normalization = 'minus_one_one' }: FraudShieldConsoleProps) {
   const [vec, setVec] = useState<number[]>(PRESETS.legit.vec);
   const [activePreset, setActivePreset] = useState('legit');
   const [dedupInfo, setDedupInfo] = useState<string | null>(null);
@@ -66,7 +67,7 @@ export function FraudShieldConsole({ fraudModel, twinIndex, onnxUrl }: FraudShie
         img.onerror = () => reject(new Error('Could not load duplicate scam sample.'));
         img.src = dupSampleUrl;
       });
-      const analysis = await runVisionInference(img, twinIndex, onnxUrl);
+      const analysis = await runVisionInference(img, twinIndex, onnxUrl, normalization);
       const bestCosine = analysis.maxCatalogCosine;
       const bestDist = analysis.minCatalogHamming;
       const bestPet = analysis.topTwins[0]?.pet.pet_id ?? 'catalog';

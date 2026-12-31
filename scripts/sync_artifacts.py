@@ -216,7 +216,7 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
     ]
 
     df_adopt = pd.DataFrame(adoption_inputs)
-    X_adopt = extract_adoption_features(df_adopt)
+    X_adopt = extract_adoption_features(df_adopt, tfidf_model=adoption_model.get("tfidf_model"))
     raw_p, cal_p = predict_adoption_from_json(adoption_model, X_adopt)
 
     fraud_rows = np.array(
@@ -232,7 +232,7 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
     fraud_probs = predict_fraud_from_json(fraud_model, fraud_rows)
 
     fixture = {
-        "adoption_feature_names": ADOPTION_FEATURES,
+        "adoption_feature_names": adoption_model["feature_names"],
         "adoption_cases": [
             {
                 "input": row_in,
@@ -280,6 +280,18 @@ def sync_artifacts(src_dir: Path, dst_dir: Path, samples_dir: Path, fixture_path
             bundle_bytes += src_path.stat().st_size
         shutil.copy2(src_path, dst_dir / fname)
 
+    thumbs_src = src_dir / "twin_thumbs"
+    thumbs_dst = dst_dir / "twin_thumbs"
+    thumb_count = 0
+    if thumbs_src.exists():
+        thumbs_dst.mkdir(parents=True, exist_ok=True)
+        for existing in thumbs_dst.glob("*.jpg"):
+            existing.unlink()
+        for jpg in sorted(thumbs_src.glob("*.jpg")):
+            shutil.copy2(jpg, thumbs_dst / jpg.name)
+            bundle_bytes += jpg.stat().st_size
+            thumb_count += 1
+
     bundle_mb = bundle_bytes / (1024 * 1024)
     if bundle_mb >= MAX_BROWSER_BUNDLE_MB:
         raise ValueError(f"Synced browser bundle {bundle_mb:.2f} MB exceeds {MAX_BROWSER_BUNDLE_MB:.2f} MB.")
@@ -304,6 +316,7 @@ def sync_artifacts(src_dir: Path, dst_dir: Path, samples_dir: Path, fixture_path
     return {
         "artifact_origin": manifest["artifact_origin"],
         "browser_bundle_mb": round(bundle_mb, 4),
+        "twin_thumbs_synced": thumb_count,
         "samples_written": sorted(p.name for p in samples_dir.glob("*.jpg")),
         "duplicate_matched_catalog": matched_img is not None,
         "fixture_path": str(fixture_path),

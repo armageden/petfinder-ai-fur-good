@@ -4,8 +4,10 @@ import { resolve } from 'node:path';
 import fixture from './python_parity_fixture.json';
 import {
   extractAdoptionFeatures,
+  extractAdoptionFeaturesForModel,
   predictAdoptionFromJson,
   predictFraudFromJson,
+  scoreTfidfText,
 } from '../lgbm';
 import { hammingDistanceHex, sanitizePetName } from '../vision';
 import type { AdoptionInput, AdoptionModelArtifact, FraudModelArtifact } from '../types';
@@ -58,5 +60,28 @@ describe('Python ↔ TypeScript ML Parity', () => {
     expect(sanitizePetName('ðŸ’°ðŸ ¾88ðŸ ¾ðŸ’°FattFatt')).toBe('88 FattFatt');
     expect(sanitizePetName('Momma')).toBe('Momma');
     expect(sanitizePetName('ðŸ ¾ðŸ ¾')).toBe('Shelter Rescue');
+  });
+
+  it('computes exact sublinear L2-normalized TF-IDF scores and v2 38-feature vectors', () => {
+    const mockTfidf = {
+      vocab: { urgent: 0, vet: 1, 'urgent vet': 2 },
+      idf: [1.5, 1.8, 2.0],
+      weights: [0.6, 0.4, 0.8],
+      bias: -0.25,
+      sublinear_tf: true,
+    };
+    const score = scoreTfidfText('Urgent vet urgent!', mockTfidf);
+    const v0 = (1 + Math.log(2)) * 1.5;
+    const v1 = 1.0 * 1.8;
+    const v2 = 1.0 * 2.0;
+    const norm = Math.sqrt(v0 * v0 + v1 * v1 + v2 * v2);
+    const expected = -0.25 + (v0 * 0.6 + v1 * 0.4 + v2 * 0.8) / norm;
+    expect(Math.abs(score - expected)).toBeLessThan(1e-6);
+
+    const v2Feats = extractAdoptionFeaturesForModel(
+      fixture.adoption_cases[0].input as AdoptionInput,
+      { feature_names: new Array(38).fill('f'), tfidf_model: mockTfidf }
+    );
+    expect(v2Feats).toHaveLength(38);
   });
 });

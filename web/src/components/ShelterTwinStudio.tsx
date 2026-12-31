@@ -14,6 +14,7 @@ import type { ShelterTwinIndex } from '../ml/types';
 interface ShelterTwinStudioProps {
   twinIndex: ShelterTwinIndex;
   onnxUrl: string;
+  normalization?: 'imagenet' | 'minus_one_one';
 }
 
 const PRESET_AMOUNTS = [
@@ -22,7 +23,7 @@ const PRESET_AMOUNTS = [
   { rm: 60, label: 'Sterilization Sponsorship' },
 ];
 
-export function ShelterTwinStudio({ twinIndex, onnxUrl }: ShelterTwinStudioProps) {
+export function ShelterTwinStudio({ twinIndex, onnxUrl, normalization = 'minus_one_one' }: ShelterTwinStudioProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cardCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -58,7 +59,7 @@ export function ShelterTwinStudio({ twinIndex, onnxUrl }: ShelterTwinStudioProps
         img.src = url;
       });
       setLoadedImg(img);
-      const analysis = await runVisionInference(img, twinIndex, onnxUrl);
+      const analysis = await runVisionInference(img, twinIndex, onnxUrl, normalization);
       setResult(analysis);
       setSelectedTwin(analysis.topTwins[0] ?? null);
     } catch (err) {

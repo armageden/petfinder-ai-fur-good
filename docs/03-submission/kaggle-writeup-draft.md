@@ -1,11 +1,11 @@
 ---
-description: Kaggle Writeup populated with verified kaggle_trained GPU metrics and honest confounding analysis.
+description: PawTwin AI Kaggle Writeup populated with verified v1 kaggle_trained metrics pending v2 Version 4 upgrade.
 universe: live
 covers:
   - README.md
   - notebooks/petfinder_ai_fur_good_pipeline.ipynb
 symbols:
-  - FurFund AI
+  - PawTwin AI
 last_verified: 2026-12-31
 ---
 
@@ -15,7 +15,7 @@ last_verified: 2026-12-31
 
 ## Problem & Who Pays
 
-Shelters and individual rescuers on PetFinder.my struggle with donor fatigue from static Donate Now buttons and cannot afford cloud GPU or LLM API bills. **FurFund AI** converts everyday browsing and pet-owner vanity moments into micro-sponsorships with near-zero operating cost:
+Shelters and individual rescuers on PetFinder.my struggle with donor fatigue from static Donate Now buttons and cannot afford cloud GPU or LLM API bills. **PawTwin AI** (contest entry — not an official PetFinder.my service) converts everyday browsing and pet-owner moments into micro-sponsorships at near-zero operating cost:
 
 - **Embeddable Listing Bar:** Placed on PetFinder.my adoption pages (demonstrated on a synthetic sandbox; zero live scraping), highlighting calibrated long-stay risk and concrete care milestones (RM 15 Deworming, RM 30 Vaccination, RM 60 Sterilization).
 - **Rescue Twin Studio:** Pet owners upload their own pet photo for free instant photo diagnostics and match to an overlooked shelter twin (`300` high-urgency pets indexed locally), then unlock a shareable Twin Impact Card via simulated DuitNow QR micro-sponsorship (RM 15–60).

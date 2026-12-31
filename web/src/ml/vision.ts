@@ -67,7 +67,10 @@ export async function loadVisionSession(onnxUrl: string): Promise<ort.InferenceS
   return session;
 }
 
-export function preprocessCanvasImage(img: HTMLImageElement | HTMLCanvasElement): Float32Array {
+export function preprocessCanvasImage(
+  img: HTMLImageElement | HTMLCanvasElement,
+  normalization: 'imagenet' | 'minus_one_one' = 'minus_one_one'
+): Float32Array {
   const canvas = document.createElement('canvas');
   canvas.width = IMAGE_SIZE;
   canvas.height = IMAGE_SIZE;
@@ -79,11 +82,20 @@ export function preprocessCanvasImage(img: HTMLImageElement | HTMLCanvasElement)
   const { data } = ctx.getImageData(0, 0, IMAGE_SIZE, IMAGE_SIZE);
   const area = IMAGE_SIZE * IMAGE_SIZE;
   const tensor = new Float32Array(3 * area);
-  for (let i = 0; i < area; i += 1) {
-    const off = i * 4;
-    tensor[i] = (data[off] / 255.0 - 0.5) * 2.0;
-    tensor[area + i] = (data[off + 1] / 255.0 - 0.5) * 2.0;
-    tensor[2 * area + i] = (data[off + 2] / 255.0 - 0.5) * 2.0;
+  if (normalization === 'imagenet') {
+    for (let i = 0; i < area; i += 1) {
+      const off = i * 4;
+      tensor[i] = (data[off] / 255.0 - 0.485) / 0.229;
+      tensor[area + i] = (data[off + 1] / 255.0 - 0.456) / 0.224;
+      tensor[2 * area + i] = (data[off + 2] / 255.0 - 0.406) / 0.225;
+    }
+  } else {
+    for (let i = 0; i < area; i += 1) {
+      const off = i * 4;
+      tensor[i] = (data[off] / 255.0 - 0.5) * 2.0;
+      tensor[area + i] = (data[off + 1] / 255.0 - 0.5) * 2.0;
+      tensor[2 * area + i] = (data[off + 2] / 255.0 - 0.5) * 2.0;
+    }
   }
   return tensor;
 }
@@ -218,11 +230,12 @@ export interface VisionAnalysisResult {
 export async function runVisionInference(
   img: HTMLImageElement | HTMLCanvasElement,
   twinIndex: ShelterTwinIndex,
-  onnxUrl: string
+  onnxUrl: string,
+  normalization: 'imagenet' | 'minus_one_one' = 'minus_one_one'
 ): Promise<VisionAnalysisResult> {
   const t0 = performance.now();
   const session = await loadVisionSession(onnxUrl);
-  const inputData = preprocessCanvasImage(img);
+  const inputData = preprocessCanvasImage(img, normalization);
   const inputTensor = new ort.Tensor('float32', inputData, [1, 3, IMAGE_SIZE, IMAGE_SIZE]);
   const outputs = await session.run({ image: inputTensor });
 

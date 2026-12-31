@@ -4,6 +4,7 @@ import type {
   FraudModelArtifact,
   LgbmTreeInfo,
   LgbmTreeNode,
+  TfidfModelSpec,
 } from './types';
 
 function finiteOr(value: unknown, fallback: number): number {
@@ -14,6 +15,47 @@ function finiteOr(value: unknown, fallback: number): number {
 const URGENT_RE = /\b(?:urgent|emergency|critical|help|save)\b/i;
 const MEDICAL_RE = /\b(?:vet|medical|injur|sick|clinic|surgery|vaccine)\b/i;
 const FRIENDLY_RE = /\b(?:friendly|sweet|playful|gentle|loving|calm)\b/i;
+const SPAY_RE = /\b(?:spay|neuter|steriliz|fixed)\b/i;
+const CONTACT_RE = /\b(?:whatsapp|call|sms|pm|dm|contact|01\d)\b/i;
+const TOKEN_RE = /\b[a-z]{2,}\b/g;
+
+export function scoreTfidfText(text: string, tfidfModel?: TfidfModelSpec): number {
+  if (!tfidfModel) return 0.0;
+  const tokens = (text ?? '').toLowerCase().match(TOKEN_RE);
+  if (!tokens || tokens.length === 0) return tfidfModel.bias;
+
+  const counts = new Map<number, number>();
+  for (let i = 0; i < tokens.length; i += 1) {
+    const idx = tfidfModel.vocab[tokens[i]];
+    if (idx !== undefined) {
+      counts.set(idx, (counts.get(idx) ?? 0) + 1);
+    }
+    if (i < tokens.length - 1) {
+      const bgIdx = tfidfModel.vocab[`${tokens[i]} ${tokens[i + 1]}`];
+      if (bgIdx !== undefined) {
+        counts.set(bgIdx, (counts.get(bgIdx) ?? 0) + 1);
+      }
+    }
+  }
+  if (counts.size === 0) return tfidfModel.bias;
+
+  let sqSum = 0.0;
+  const entries: Array<[number, number]> = [];
+  for (const [idx, tf] of counts.entries()) {
+    const val = (1.0 + Math.log(tf)) * tfidfModel.idf[idx];
+    entries.push([idx, val]);
+    sqSum += val * val;
+  }
+  const norm = Math.sqrt(sqSum);
+  if (norm <= 0.0) return tfidfModel.bias;
+
+  let dot = tfidfModel.bias;
+  for (let i = 0; i < entries.length; i += 1) {
+    const [idx, val] = entries[i];
+    dot += (val / norm) * tfidfModel.weights[idx];
+  }
+  return dot;
+}
 
 export function extractAdoptionFeatures(pet: AdoptionInput): number[] {
   const desc = (pet.Description ?? '').toString();
@@ -58,6 +100,56 @@ export function extractAdoptionFeatures(pet: AdoptionInput): number[] {
   ];
 }
 
+export function extractAdoptionFeaturesForModel(
+  pet: AdoptionInput,
+  model: Pick<AdoptionModelArtifact, 'feature_names' | 'tfidf_model'>
+): number[] {
+  const base23 = extractAdoptionFeatures(pet);
+  if (model.feature_names.length === 23) {
+    return base23;
+  }
+  const desc = (pet.Description ?? '').toString();
+  const age = Math.max(0, finiteOr(pet.Age, 0));
+  const breed1 = finiteOr(pet.Breed1, 0);
+  const color1 = finiteOr(pet.Color1, 0);
+  const qty = Math.max(1, finiteOr(pet.Quantity, 1));
+  const photoAmt = Math.max(0, finiteOr(pet.PhotoAmt, 0));
+
+  let alpha = 0;
+  let upper = 0;
+  let exclam = 0;
+  for (let i = 0; i < desc.length; i += 1) {
+    const c = desc.charCodeAt(i);
+    if (c >= 65 && c <= 90) {
+      alpha += 1;
+      upper += 1;
+    } else if (c >= 97 && c <= 122) {
+      alpha += 1;
+    } else if (c === 33) {
+      exclam += 1;
+    }
+  }
+
+  return [
+    ...base23,
+    color1 === 1 ? 1.0 : 0.0,
+    color1 === 1 || color1 === 2 ? 1.0 : 0.0,
+    breed1 === 307 || breed1 === 266 ? 1.0 : 0.0,
+    age <= 4 ? 1.0 : 0.0,
+    age >= 48 ? 1.0 : 0.0,
+    photoAmt / qty,
+    alpha > 0 ? upper / alpha : 0.0,
+    exclam,
+    SPAY_RE.test(desc) ? 1.0 : 0.0,
+    CONTACT_RE.test(desc) ? 1.0 : 0.0,
+    scoreTfidfText(desc, model.tfidf_model),
+    finiteOr(pet.vision_pawpularity, 38.0),
+    finiteOr(pet.vision_blur_prob, 0.05),
+    finiteOr(pet.vision_eyes_prob, 0.75),
+    finiteOr(pet.vision_face_prob, 0.85),
+  ];
+}
+
 function evalTree(root: LgbmTreeNode, row: number[]): number {
   let node: LgbmTreeNode = root;
   while (node.leaf_value === undefined) {
@@ -90,32 +182,20 @@ export function evaluateLgbmTrees(trees: LgbmTreeInfo[], row: number[]): number 
 }
 
 function interp1dClipped(x: number, xs: number[], ys: number[]): number {
-  if (xs.length === 0 || ys.length === 0) {
-    return x;
-  }
-  if (x <= xs[0]) {
-    return ys[0];
-  }
+  if (xs.length === 0 || ys.length === 0) return x;
+  if (x <= xs[0]) return ys[0];
   const last = xs.length - 1;
-  if (x >= xs[last]) {
-    return ys[last];
-  }
+  if (x >= xs[last]) return ys[last];
   let lo = 0;
   let hi = last;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
-    if (xs[mid] <= x) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
+    if (xs[mid] <= x) lo = mid;
+    else hi = mid;
   }
   const span = xs[hi] - xs[lo];
-  if (span <= 0) {
-    return ys[lo];
-  }
-  const t = (x - xs[lo]) / span;
-  return ys[lo] + t * (ys[hi] - ys[lo]);
+  if (span <= 0) return ys[lo];
+  return ys[lo] + ((x - xs[lo]) / span) * (ys[hi] - ys[lo]);
 }
 
 export function predictAdoptionFromJson(

@@ -31,10 +31,12 @@ last_verified: 2026-12-31
 
 - **Honest provenance:** `--smoke` runs emit `"artifact_origin": "smoke_test_synthetic"`; real dataset runs emit `"kaggle_trained"`.
 - **Leakage prevention:** Adoption splits group strictly by `RescuerID`; Pawpularity splits cluster near-duplicate images via 64-bit `dHash` before splitting.
-- **Exact 23-feature contract:** `extract_adoption_features` defines the feature order and regexes replicated by `web/src/ml/lgbm.ts`.
+- **Exact v2 38-feature contract:** `extract_adoption_features` defines the 33 tabular/text features + exported 400-term L2-normalized TF-IDF risk + 4 Model 2 visual quality predictions replicated by `web/src/ml/lgbm.ts` (which also stays backward-compatible with v1 23-feature artifacts).
+- **Modality ablation & QWK:** `train_adoption_model` reports 4-stage `RescuerID`-grouped ablation (including sentiment JSON files when available) plus 5-class `AdoptionSpeed` QWK.
 - **AIPW overlap guard:** Interventions with fewer than 5 treated or control samples return `null` uplift instead of dividing by zero.
-- **Static ONNX export:** `FurFundVisionNet` (or optional `timm` `mobilenetv3_small_100` on GPU with forward-probed feature dimension and automatic offline fallback) exports opset-17 static graph with 4 outputs (`pawpularity`, `traits_logits`, `embedding`, `pet_ood_logit`) and `dynamo=False` when supported; runtime checks fall back to PyTorch CPU when `onnxruntime` is absent.
-- **Recursive discovery & photo priority:** `discover_datasets` falls back to header-verified `rglob` scanning for nested Kaggle archives, and `build_shelter_twin_index` prefers rows with `PhotoAmt > 0`.
+- **Teacher -> Student ONNX export:** `train_vision_model` applies ImageNet normalization, augmentations, differential LRs, and optional `convnext_tiny` Teacher distillation into `mobilenetv3_small_100` (or `FurFundVisionNet` offline fallback), exporting opset-17 static graph with 4 outputs (`pawpularity`, `traits_logits`, `embedding`, `pet_ood_logit`) and `dynamo=False` when supported.
+- **Real hard-negative fraud & thumbnails:** `build_shelter_twin_index` exports up to 24 credited `240x240` JPEG thumbnails (twin_thumbs directory), and `train_fraud_model` builds cropped/re-saved stolen-photo positives vs nearest-neighbor legitimate negatives plus a slow-bot evasion stress test.
+- **Recursive discovery & photo priority:** `discover_datasets` locates sentiment JSON folders and falls back to header-verified `rglob` scanning for nested Kaggle archives; `build_shelter_twin_index` prefers rows with `PhotoAmt > 0`.
 - **Payload budget:** Combined browser artifacts stay under `15.0 MB` and are SHA256-indexed in the manifest.
 
 ## Change Impact

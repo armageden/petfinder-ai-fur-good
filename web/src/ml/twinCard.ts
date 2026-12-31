@@ -28,10 +28,10 @@ export function renderTwinImpactCard(canvas: HTMLCanvasElement, opts: TwinCardOp
   // Header brand
   ctx.fillStyle = '#F7FAF8';
   ctx.font = '600 28px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('FurFund AI', 56, 56);
+  ctx.fillText('PawTwin AI', 56, 56);
   ctx.fillStyle = '#A8C5BC';
   ctx.font = '400 20px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('PetFinder.my rescue micro-sponsorship receipt (simulated)', 56, 88);
+  ctx.fillText('Contest entry for PetFinder.my AI Fur Good · simulated receipt', 56, 88);
 
   // Right receipt badge
   ctx.fillStyle = '#D98218';

@@ -1,4 +1,6 @@
-# FurFund AI — PetFinder.my AI Fur Good
+# PawTwin AI — PetFinder.my AI Fur Good
+
+> Contest entry for **PetFinder.my - AI Fur Good** (not an official PetFinder.my service).
 
 Browser-native digital micro-funding, calibrated long-stay risk, Shelter Twin matching, and anti-scam defense for PetFinder.my, animal shelters, and individual rescuers.
 

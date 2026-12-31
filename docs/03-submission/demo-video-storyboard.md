@@ -11,7 +11,7 @@ symbols:
 last_verified: 2026-12-31
 ---
 
-# Demo Video Storyboard (2:55 Target, <= 3:00 Hard Limit)
+# PawTwin AI Demo Video Storyboard (2:55 Target, <= 3:00 Hard Limit)
 
 **Back:** [00-overview](./00-overview.md)
 

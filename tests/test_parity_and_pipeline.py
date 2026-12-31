@@ -13,9 +13,11 @@ from sklearn.isotonic import IsotonicRegression
 
 from furfund_ml.adoption_model import (
     ADOPTION_FEATURES,
+    _fit_tfidf_linear,
     evaluate_lgbm_trees,
     extract_adoption_features,
     predict_adoption_from_json,
+    score_tfidf_text,
 )
 from furfund_ml.data_discovery import generate_smoke_dataset
 from furfund_ml.fraud_model import FRAUD_FEATURES, generate_adversarial_fraud_dataset, predict_fraud_from_json
@@ -50,21 +52,45 @@ def test_full_smoke_pipeline_and_onnx_and_parity(tmp_path: Path) -> None:
     assert ood.shape == (1, 1) and np.all(np.isfinite(ood))
     assert abs(float(np.linalg.norm(emb[0])) - 1.0) < 1e-4
 
-    # Verify exported adoption JSON runs cleanly on synthetic rows.
+    # Verify exported adoption JSON runs cleanly on synthetic rows (including TF-IDF).
     adopt_json = json.loads((tmp_path / "adoption_risk_model.json").read_text(encoding="utf-8"))
     assert adopt_json["feature_names"] == ADOPTION_FEATURES
+    assert len(ADOPTION_FEATURES) == 38
+    assert "tfidf_model" in adopt_json
+    assert "qwk_5class_adoption_speed" in adopt_json["cv_metrics"]
+    assert "modality_ablation" in adopt_json["cv_metrics"]
     smoke_ds = generate_smoke_dataset(tmp_path / "_parity_smoke", n_adoption=40, n_pawpularity=16, seed=99)
     import pandas as pd
 
     df_adopt = pd.read_csv(smoke_ds.adoption_csv)
-    X_adopt = extract_adoption_features(df_adopt)
+    X_adopt = extract_adoption_features(df_adopt, tfidf_model=adopt_json["tfidf_model"])
     raw_p, cal_p = predict_adoption_from_json(adopt_json, X_adopt)
     assert raw_p.shape == (len(df_adopt),)
     assert cal_p.shape == (len(df_adopt),)
     assert np.all((cal_p >= 0.0) & (cal_p <= 1.0))
 
-    # Verify exact LightGBM + IsotonicRegression numerical parity against pure-JSON evaluator.
+    # Verify TF-IDF linear parity vs sklearn TfidfVectorizer + LogisticRegression.
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+
+    texts = df_adopt["Description"].fillna("").astype(str).tolist()
     y_adopt = (df_adopt["AdoptionSpeed"] == 4).astype(int).to_numpy()
+    tfidf_dict = _fit_tfidf_linear(texts, y_adopt, max_features=400)
+    vec = TfidfVectorizer(
+        token_pattern=r"(?u)\b[a-z]{2,}\b",
+        lowercase=True,
+        ngram_range=(1, 2),
+        max_features=400,
+        sublinear_tf=True,
+        norm="l2",
+    )
+    X_txt = vec.fit_transform(texts)
+    lr_txt = LogisticRegression(C=1.5, max_iter=500, random_state=42).fit(X_txt, y_adopt)
+    expected_txt = lr_txt.decision_function(X_txt)
+    got_txt = np.array([score_tfidf_text(t, tfidf_dict) for t in texts])
+    np.testing.assert_allclose(got_txt, expected_txt, atol=1e-6)
+
+    # Verify exact LightGBM + IsotonicRegression numerical parity against pure-JSON evaluator.
     clf = lgb.LGBMClassifier(n_estimators=25, num_leaves=7, min_child_samples=5, random_state=42, verbosity=-1, n_jobs=1)
     clf.fit(X_adopt, y_adopt)
     lgb_probs = clf.predict_proba(X_adopt)[:, 1]

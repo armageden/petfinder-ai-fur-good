@@ -34,6 +34,14 @@ export interface AipwUpliftItem {
   confounding_note: string;
 }
 
+export interface TfidfModelSpec {
+  vocab: Record<string, number>;
+  idf: number[];
+  weights: number[];
+  bias: number;
+  sublinear_tf: boolean;
+}
+
 export interface AdoptionModelArtifact {
   schema_version: string;
   artifact_origin: 'smoke_test_synthetic' | 'kaggle_trained' | string;
@@ -43,6 +51,7 @@ export interface AdoptionModelArtifact {
   n_unique_rescuers: number;
   positive_rate: number;
   feature_names: string[];
+  tfidf_model?: TfidfModelSpec;
   trees: LgbmTreeInfo[];
   calibrator: {
     x_thresholds: number[];
@@ -56,6 +65,8 @@ export interface AdoptionModelArtifact {
     lightgbm_isotonic_calibrated: BinaryMetrics;
     naive_leaky_stratified_auc: number;
     rescuer_leakage_inflation: number;
+    qwk_5class_adoption_speed?: number;
+    modality_ablation?: Record<string, BinaryMetrics>;
   };
   aipw_uplift: AipwUpliftItem[];
 }
@@ -64,6 +75,7 @@ export interface FraudModelArtifact {
   schema_version: string;
   artifact_origin: string;
   model_name: string;
+  visual_benchmark_source?: string;
   feature_names: string[];
   thresholds: {
     challenge_soft: number;
@@ -75,6 +87,10 @@ export interface FraudModelArtifact {
     lightgbm_combined: BinaryMetrics;
     ablation_visual_dedup_only: { roc_auc: number; recall_at_1pct_fpr: number };
     ablation_behavioral_only: { roc_auc: number; recall_at_1pct_fpr: number };
+    evasion_stress_test?: {
+      slow_bot_recall_without_pow: number;
+      slow_bot_recall_with_pow: number;
+    };
   };
 }
 
@@ -92,6 +108,8 @@ export interface ShelterTwinRecord {
   dhash64: string;
   emb_scale: number;
   emb_int8: number[];
+  thumb_file?: string | null;
+  credit?: string | null;
 }
 
 export interface ShelterTwinIndex {
@@ -148,6 +166,8 @@ export interface ArtifactManifest {
   summaries: {
     adoption_cv: AdoptionModelArtifact['cv_metrics'];
     vision_val: {
+      normalization?: 'imagenet' | 'minus_one_one';
+      distilled_from_teacher?: boolean;
       backbone: string;
       onnx_file: string;
       onnx_size_mb: number;
@@ -158,6 +178,7 @@ export interface ArtifactManifest {
       val_metrics: {
         mean_baseline_rmse: number;
         ridge_on_oracle_traits_rmse: number;
+        teacher_convnext_rmse?: number;
         onnx_cnn_rmse: number;
         traits_macro_roc_auc: number;
         pet_ood_roc_auc: number;
@@ -175,6 +196,7 @@ export interface AdoptionInput {
   Breed1: number;
   Breed2: number;
   Gender: number;
+  Color1?: number;
   MaturitySize: number;
   FurLength: number;
   Vaccinated: number;
@@ -186,6 +208,10 @@ export interface AdoptionInput {
   PhotoAmt: number;
   VideoAmt: number;
   Description: string;
+  vision_pawpularity?: number;
+  vision_blur_prob?: number;
+  vision_eyes_prob?: number;
+  vision_face_prob?: number;
 }
 
 export interface LoadedArtifacts {

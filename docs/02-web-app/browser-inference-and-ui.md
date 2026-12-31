@@ -14,6 +14,8 @@ covers:
 symbols:
   - LoadedArtifacts
   - extractAdoptionFeatures
+  - extractAdoptionFeaturesForModel
+  - scoreTfidfText
   - predictAdoptionFromJson
   - predictFraudFromJson
   - runVisionInference
@@ -38,6 +40,7 @@ last_verified: 2026-12-31
 - **Honest UI badges:** `App` reads `artifact_origin` directly and displays a synthetic banner for `smoke_test_synthetic` artifacts.
 - **Embed mode:** Query parameter `?embed=widget` mounts only `ListingWidgetSandbox` for PetFinder.my iframe previews.
 - **Simulated payments only:** Checkout displays DuitNow QR vs Stripe MY splits without real charges or card inputs.
+- **Schema & norm compatibility:** `extractAdoptionFeaturesForModel` supports both legacy 23-feature v1 and multimodal 38-feature v2 (with pure-TS TF-IDF scoring); `runVisionInference` switches between `minus_one_one` (v1) and `imagenet` (v2) based on manifest metadata.
 - **Name sanitization:** `sanitizePetName` strips UTF-8-as-Latin-1 mojibake and emoji bytes from legacy PetFinder CSV names before rendering cards or Canvas PNGs.
 
 ## Change Impact
