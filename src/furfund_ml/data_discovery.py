@@ -94,6 +94,31 @@ def discover_datasets(data_dir: Path | None = None) -> DatasetPaths:
                     ]
                 )
 
+    # Recursive header-based fallback for unexpected Kaggle archive nesting.
+    if adoption_csv is None or pawpularity_csv is None:
+        for root in roots:
+            if not root.exists():
+                continue
+            for csv_path in sorted(root.rglob("train.csv")):
+                try:
+                    header_cols = set(pd.read_csv(csv_path, nrows=0).columns)
+                except Exception:
+                    continue
+                if adoption_csv is None and {"AdoptionSpeed", "RescuerID"}.issubset(header_cols):
+                    adoption_csv = csv_path
+                    adoption_images_dir = _first_existing(
+                        [csv_path.parent / "train_images", csv_path.parent.parent / "train_images"]
+                    )
+                if pawpularity_csv is None and "Pawpularity" in header_cols:
+                    pawpularity_csv = csv_path
+                    pawpularity_images_dir = _first_existing(
+                        [csv_path.parent / "train", csv_path.parent.parent / "train"]
+                    )
+                if adoption_csv is not None and pawpularity_csv is not None:
+                    break
+            if adoption_csv is not None and pawpularity_csv is not None:
+                break
+
     return DatasetPaths(
         adoption_csv=adoption_csv,
         adoption_images_dir=adoption_images_dir,

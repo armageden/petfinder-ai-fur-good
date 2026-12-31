@@ -9,7 +9,10 @@ import time
 from typing import Any
 import numpy as np
 import onnx
-import onnxruntime as ort
+try:
+    import onnxruntime as ort
+except ImportError:
+    ort = None  # type: ignore[assignment]
 import pandas as pd
 from PIL import Image
 from sklearn.linear_model import Ridge
@@ -25,6 +28,7 @@ from furfund_ml.data_discovery import PAWPULARITY_TRAITS, normalize_pawpularity_
 from furfund_ml.splits import compute_dhash64, make_phash_group_splits
 
 IMAGE_SIZE = 224
+_LAST_TRAINED_MODELS: dict[str, nn.Module] = {}
 
 
 def preprocess_pil_image(img: Image.Image, image_size: int = IMAGE_SIZE) -> np.ndarray:
@@ -137,34 +141,43 @@ class FurFundVisionNet(nn.Module):
         return pawpularity, traits_logits, embedding, pet_ood_logit
 
 
-def _build_backbone(backbone: str) -> nn.Module:
+def _build_backbone(backbone: str) -> tuple[nn.Module, str]:
     if backbone == "custom":
-        return FurFundVisionNet(num_traits=len(PAWPULARITY_TRAITS), emb_dim=128)
+        return FurFundVisionNet(num_traits=len(PAWPULARITY_TRAITS), emb_dim=128), "custom"
     if backbone == "timm_mobilenetv3":
-        import timm  # optional Kaggle GPU dependency
+        try:
+            import timm  # optional Kaggle GPU dependency
 
-        class _TimmWrapper(nn.Module):
-            def __init__(self) -> None:
-                super().__init__()
-                self.enc = timm.create_model("mobilenetv3_large_100", pretrained=True, num_classes=0)
-                dim = self.enc.num_features
-                self.head_paw = nn.Linear(dim, 1)
-                self.head_traits = nn.Linear(dim, len(PAWPULARITY_TRAITS))
-                self.head_emb = nn.Linear(dim, 128)
-                self.head_ood = nn.Linear(dim, 1)
+            class _TimmWrapper(nn.Module):
+                def __init__(self) -> None:
+                    super().__init__()
+                    self.enc = timm.create_model(
+                        "mobilenetv3_small_100", pretrained=True, num_classes=0
+                    )
+                    dim = self.enc.num_features
+                    self.head_paw = nn.Linear(dim, 1)
+                    self.head_traits = nn.Linear(dim, len(PAWPULARITY_TRAITS))
+                    self.head_emb = nn.Linear(dim, 128)
+                    self.head_ood = nn.Linear(dim, 1)
 
-            def forward(
-                self, x: torch.Tensor
-            ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-                feat = self.enc(x)
-                return (
-                    torch.sigmoid(self.head_paw(feat)) * 100.0,
-                    self.head_traits(feat),
-                    F.normalize(self.head_emb(feat), p=2, dim=1),
-                    self.head_ood(feat),
-                )
+                def forward(
+                    self, x: torch.Tensor
+                ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+                    feat = self.enc(x)
+                    return (
+                        torch.sigmoid(self.head_paw(feat)) * 100.0,
+                        self.head_traits(feat),
+                        F.normalize(self.head_emb(feat), p=2, dim=1),
+                        self.head_ood(feat),
+                    )
 
-        return _TimmWrapper()
+            return _TimmWrapper(), "timm_mobilenetv3_small_100"
+        except Exception as exc:
+            print(
+                f"[vision_model] timm mobilenetv3_small_100 unavailable ({exc}); "
+                "falling back to custom FurFundVisionNet."
+            )
+            return FurFundVisionNet(num_traits=len(PAWPULARITY_TRAITS), emb_dim=128), "custom_fallback"
     raise ValueError(f"Unsupported backbone: {backbone}")
 
 
@@ -239,15 +252,35 @@ def train_vision_model(
     tr_ds = _PawpularityTorchDataset(tr_paths, y_score[tr_mask], y_traits[tr_mask], include_ood=True, seed=seed)
     va_ds = _PawpularityTorchDataset(va_paths, y_score[val_mask], y_traits[val_mask], include_ood=True, seed=seed + 5000)
 
-    tr_loader = DataLoader(tr_ds, batch_size=batch_size, shuffle=True, num_workers=0)
-    va_loader = DataLoader(va_ds, batch_size=batch_size, shuffle=False, num_workers=0)
+    use_cuda = torch.cuda.is_available()
+    effective_bs = 64 if (use_cuda and batch_size == 32) else batch_size
+    loader_workers = 2 if use_cuda else 0
+    tr_loader = DataLoader(
+        tr_ds,
+        batch_size=effective_bs,
+        shuffle=True,
+        num_workers=loader_workers,
+        pin_memory=use_cuda,
+    )
+    va_loader = DataLoader(
+        va_ds,
+        batch_size=effective_bs,
+        shuffle=False,
+        num_workers=loader_workers,
+        pin_memory=use_cuda,
+    )
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = _build_backbone(backbone).to(device)
+    device = torch.device("cuda" if use_cuda else "cpu")
+    model, resolved_backbone = _build_backbone(backbone)
+    model = model.to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=1.5e-3, weight_decay=1e-4)
+    total_epochs = max(1, epochs)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=total_epochs)
 
-    for _epoch in range(max(1, epochs)):
+    for epoch in range(total_epochs):
         model.train()
+        running_loss = 0.0
+        steps = 0
         for xb, paw_b, trait_b, ood_b in tr_loader:
             xb = xb.to(device)
             paw_b = paw_b.to(device)
@@ -268,6 +301,13 @@ def train_vision_model(
             opt.zero_grad()
             loss.backward()
             opt.step()
+            running_loss += float(loss.item())
+            steps += 1
+        scheduler.step()
+        print(
+            f"[vision_model] Epoch {epoch + 1}/{total_epochs} | "
+            f"train_loss={running_loss / max(1, steps):.4f} | device={device.type}"
+        )
 
     model.eval()
     val_paw_preds, val_paw_true = [], []
@@ -301,12 +341,20 @@ def train_vision_model(
 
     _export_onnx(model, onnx_path)
     onnx_size_mb = onnx_path.stat().st_size / (1024 * 1024)
+    model_cpu = model.to("cpu").eval()
+    _LAST_TRAINED_MODELS[str(onnx_path.resolve())] = model_cpu
 
-    # Verify ONNX Runtime execution & measure single-image CPU latency.
-    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    # Verify runtime execution & measure single-image CPU latency (ONNX Runtime or PyTorch fallback).
     probe = np.random.default_rng(seed).normal(0, 0.5, size=(1, 3, IMAGE_SIZE, IMAGE_SIZE)).astype(np.float32)
     t0 = time.perf_counter()
-    outs = sess.run(None, {"image": probe})
+    if ort is not None:
+        sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+        outs = sess.run(None, {"image": probe})
+        runtime_backend = "onnxruntime"
+    else:
+        with torch.no_grad():
+            outs = [t.numpy() for t in model_cpu(torch.from_numpy(probe))]
+        runtime_backend = "pytorch_cpu_fallback"
     latency_ms = (time.perf_counter() - t0) * 1000.0
     if len(outs) != 4:
         raise RuntimeError(f"Expected 4 ONNX outputs, got {len(outs)}")
@@ -314,7 +362,8 @@ def train_vision_model(
     return {
         "schema_version": SCHEMA_VERSION,
         "artifact_origin": artifact_origin,
-        "backbone": backbone,
+        "backbone": resolved_backbone,
+        "runtime_verifier": runtime_backend,
         "onnx_file": onnx_path.name,
         "onnx_size_mb": round(float(onnx_size_mb), 4),
         "cpu_single_image_latency_ms": round(float(latency_ms), 2),
@@ -357,13 +406,18 @@ def build_shelter_twin_index(
     _raw, cal_risk = predict_adoption_from_json(adoption_model_dict, X)
     df = df.copy()
     df["long_stay_risk"] = cal_risk
+    if "PhotoAmt" in df.columns:
+        with_photos = df[pd.to_numeric(df["PhotoAmt"], errors="coerce").fillna(0) > 0]
+        if len(with_photos) >= min(20, max_items):
+            df = with_photos
     df = df.sort_values("long_stay_risk", ascending=False).head(max_items).reset_index(drop=True)
 
     fallback_pool: list[Path] = []
     if fallback_images_dir is not None and fallback_images_dir.exists():
         fallback_pool = sorted(fallback_images_dir.glob("*.jpg"))[:max_items]
 
-    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"]) if ort is not None else None
+    torch_fallback = None if sess is not None else _LAST_TRAINED_MODELS.get(str(onnx_path.resolve()))
     records: list[dict[str, Any]] = []
 
     for idx, row in df.iterrows():
@@ -379,8 +433,15 @@ def build_shelter_twin_index(
         if img_path is not None and img_path.exists():
             with Image.open(img_path) as im:
                 inp = preprocess_pil_image(im)[None, ...]
-            _paw, _tr, emb_out, _ood = sess.run(None, {"image": inp})
-            emb = emb_out[0].astype(np.float32)
+            if sess is not None:
+                _paw, _tr, emb_out, _ood = sess.run(None, {"image": inp})
+                emb = emb_out[0].astype(np.float32)
+            elif torch_fallback is not None:
+                with torch.no_grad():
+                    _paw, _tr, emb_t, _ood = torch_fallback(torch.from_numpy(inp))
+                emb = emb_t[0].numpy().astype(np.float32)
+            else:
+                raise RuntimeError("Neither onnxruntime nor cached PyTorch model available for twin index.")
             dhash_hex = f"{compute_dhash64(img_path):016x}"
         else:
             emb = np.zeros(128, dtype=np.float32)

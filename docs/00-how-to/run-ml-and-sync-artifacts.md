@@ -28,7 +28,7 @@ Generate the reproducible Kaggle GPU notebook, run local synthetic verification 
 4. Verify SHA256s, create sample test images, and emit the Vitest parity fixture: `uv run python scripts/sync_artifacts.py`.
 5. Run Python tests: `uv run pytest -v`.
 
-To replace smoke outputs with real competition weights, run `notebooks/petfinder_ai_fur_good_pipeline.ipynb` on Kaggle GPU (`SMOKE_MODE = False`), copy the downloaded outputs into the local artifacts folder, and re-run step 4.
+To replace smoke outputs with real competition weights, run `notebooks/petfinder_ai_fur_good_pipeline.ipynb` on Kaggle GPU (`SMOKE_MODE = False`; auto-uses `timm_mobilenetv3` small backbone when online with automatic `FurFundVisionNet` fallback if offline), copy the downloaded outputs into the local artifacts folder, and re-run step 4.
 
 ## Change Impact
 

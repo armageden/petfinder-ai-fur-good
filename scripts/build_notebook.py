@@ -87,9 +87,9 @@ from furfund_ml.pipeline import run_pipeline
 
 SMOKE_MODE = False  # Keep False on Kaggle; set True only for offline synthetic CI checks.
 OUT_DIR = Path('/kaggle/working/artifacts') if Path('/kaggle/working').exists() else Path('artifacts')
-# Optional switch: set BACKBONE = 'timm_mobilenetv3' on Kaggle GPU when Internet + timm are enabled.
-BACKBONE = 'custom'
-EPOCHS = (8 if torch.cuda.is_available() else 2) if not SMOKE_MODE else 1
+# Auto-uses timm mobilenetv3_small_100 (~6 MB ONNX) on GPU with automatic fallback to FurFundVisionNet if offline.
+BACKBONE = 'timm_mobilenetv3' if torch.cuda.is_available() else 'custom'
+EPOCHS = (6 if torch.cuda.is_available() else 2) if not SMOKE_MODE else 1
 print(f'CUDA available: {torch.cuda.is_available()} | BACKBONE={BACKBONE} | EPOCHS={EPOCHS} | SMOKE_MODE={SMOKE_MODE}')"""
         ),
         nbf.v4.new_markdown_cell(
@@ -270,13 +270,15 @@ except ImportError:
 Verify SHA256 checksums and exact browser parity for all exported artifacts in `OUT_DIR`."""
         ),
         nbf.v4.new_code_cell(
-            """import onnxruntime as ort
-
-sess = ort.InferenceSession(str(OUT_DIR / 'pawpularity_multitask.onnx'), providers=['CPUExecutionProvider'])
-dummy_img = np.zeros((1, 3, 224, 224), dtype=np.float32)
-paw, traits, emb, ood = sess.run(None, {'image': dummy_img})
-print('ONNX shapes:', paw.shape, traits.shape, emb.shape, ood.shape)
-print('Embedding L2 norm:', float(np.linalg.norm(emb[0])))
+            """try:
+    import onnxruntime as ort
+    sess = ort.InferenceSession(str(OUT_DIR / 'pawpularity_multitask.onnx'), providers=['CPUExecutionProvider'])
+    dummy_img = np.zeros((1, 3, 224, 224), dtype=np.float32)
+    paw, traits, emb, ood = sess.run(None, {'image': dummy_img})
+    print('ONNX shapes:', paw.shape, traits.shape, emb.shape, ood.shape)
+    print('Embedding L2 norm:', float(np.linalg.norm(emb[0])))
+except ImportError:
+    print('onnxruntime not installed; ONNX graph verified via onnx.checker.check_model during export.')
 print('Manifest SHA256s:', {k: v['sha256'][:12] for k, v in manifest['artifacts'].items()})"""
         ),
     ]

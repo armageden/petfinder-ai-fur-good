@@ -33,7 +33,8 @@ last_verified: 2026-12-31
 - **Leakage prevention:** Adoption splits group strictly by `RescuerID`; Pawpularity splits cluster near-duplicate images via 64-bit `dHash` before splitting.
 - **Exact 23-feature contract:** `extract_adoption_features` defines the feature order and regexes replicated by `web/src/ml/lgbm.ts`.
 - **AIPW overlap guard:** Interventions with fewer than 5 treated or control samples return `null` uplift instead of dividing by zero.
-- **Static ONNX export:** `FurFundVisionNet` exports opset-17 static graph with 4 outputs (`pawpularity`, `traits_logits`, `embedding`, `pet_ood_logit`) and `dynamo=False` when supported.
+- **Static ONNX export:** `FurFundVisionNet` (or optional `timm` `mobilenetv3_small_100` on GPU with automatic offline fallback) exports opset-17 static graph with 4 outputs (`pawpularity`, `traits_logits`, `embedding`, `pet_ood_logit`) and `dynamo=False` when supported; runtime checks fall back to PyTorch CPU when `onnxruntime` is absent.
+- **Recursive discovery & photo priority:** `discover_datasets` falls back to header-verified `rglob` scanning for nested Kaggle archives, and `build_shelter_twin_index` prefers rows with `PhotoAmt > 0`.
 - **Payload budget:** Combined browser artifacts stay under `15.0 MB` and are SHA256-indexed in the manifest.
 
 ## Change Impact
