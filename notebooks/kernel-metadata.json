@@ -1,0 +1,16 @@
+{
+  "id": "farhantanvir277/pawtwin-ai-petfinder-my-ai-fur-good-pipeline",
+  "title": "PawTwin AI — PetFinder.my AI Fur Good Pipeline",
+  "code_file": "petfinder_ai_fur_good_pipeline.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [
+    "petfinder-ai-fur-good"
+  ],
+  "kernel_sources": []
+}

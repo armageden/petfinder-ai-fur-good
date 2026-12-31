@@ -129,6 +129,7 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "Breed1": 265,
             "Breed2": 0,
             "Gender": 1,
+            "Color1": 1,
             "MaturitySize": 2,
             "FurLength": 2,
             "Vaccinated": 1,
@@ -140,6 +141,10 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "PhotoAmt": 5,
             "VideoAmt": 1,
             "Description": "Friendly playful puppy, loving and gentle with kids.",
+            "vision_pawpularity": 52.0,
+            "vision_blur_prob": 0.04,
+            "vision_eyes_prob": 0.88,
+            "vision_face_prob": 0.94,
         },
         {
             "Type": 2,
@@ -147,6 +152,7 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "Breed1": 307,
             "Breed2": 0,
             "Gender": 2,
+            "Color1": 2,
             "MaturitySize": 2,
             "FurLength": 1,
             "Vaccinated": 2,
@@ -158,6 +164,10 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "PhotoAmt": 1,
             "VideoAmt": 0,
             "Description": "Urgent vet medical care needed for injured senior cat. Help save her.",
+            "vision_pawpularity": 28.5,
+            "vision_blur_prob": 0.22,
+            "vision_eyes_prob": 0.51,
+            "vision_face_prob": 0.67,
         },
         {
             "Type": 1,
@@ -165,6 +175,7 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "Breed1": 307,
             "Breed2": 266,
             "Gender": 3,
+            "Color1": 5,
             "MaturitySize": 3,
             "FurLength": 1,
             "Vaccinated": 3,
@@ -176,6 +187,10 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "PhotoAmt": 0,
             "VideoAmt": 0,
             "Description": "",
+            "vision_pawpularity": 38.0,
+            "vision_blur_prob": 0.05,
+            "vision_eyes_prob": 0.75,
+            "vision_face_prob": 0.85,
         },
         {
             "Type": 2,
@@ -183,6 +198,7 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "Breed1": 266,
             "Breed2": 0,
             "Gender": 2,
+            "Color1": 7,
             "MaturitySize": 1,
             "FurLength": 3,
             "Vaccinated": 1,
@@ -194,6 +210,10 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "PhotoAmt": 3,
             "VideoAmt": 0,
             "Description": "Calm sweet kitten recovering at clinic after emergency rescue.",
+            "vision_pawpularity": 61.2,
+            "vision_blur_prob": 0.02,
+            "vision_eyes_prob": 0.93,
+            "vision_face_prob": 0.96,
         },
         {
             "Type": 1,
@@ -201,6 +221,7 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "Breed1": 109,
             "Breed2": 0,
             "Gender": 1,
+            "Color1": 1,
             "MaturitySize": 3,
             "FurLength": 2,
             "Vaccinated": 2,
@@ -212,11 +233,17 @@ def _build_parity_fixture(dst_dir: Path, out_fixture: Path) -> None:
             "PhotoAmt": 2,
             "VideoAmt": 0,
             "Description": "Senior rescue dog needs surgery and critical sponsor care.",
+            "vision_pawpularity": 33.4,
+            "vision_blur_prob": 0.14,
+            "vision_eyes_prob": 0.62,
+            "vision_face_prob": 0.78,
         },
     ]
 
     df_adopt = pd.DataFrame(adoption_inputs)
     X_adopt = extract_adoption_features(df_adopt, tfidf_model=adoption_model.get("tfidf_model"))
+    n_expected = len(adoption_model["feature_names"])
+    X_adopt = X_adopt[:, :n_expected]
     raw_p, cal_p = predict_adoption_from_json(adoption_model, X_adopt)
 
     fraud_rows = np.array(
@@ -296,16 +323,30 @@ def sync_artifacts(src_dir: Path, dst_dir: Path, samples_dir: Path, fixture_path
     if bundle_mb >= MAX_BROWSER_BUNDLE_MB:
         raise ValueError(f"Synced browser bundle {bundle_mb:.2f} MB exceeds {MAX_BROWSER_BUNDLE_MB:.2f} MB.")
 
-    # Generate deterministic sample images for 1-click judge testing.
+    # Copy real held-out demo samples when available; otherwise synthesize deterministic illustrations.
     samples_dir.mkdir(parents=True, exist_ok=True)
-    _draw_sample_pet(samples_dir / "sample_dog.jpg", "dog")
-    _draw_sample_pet(samples_dir / "sample_cat.jpg", "cat")
+    demo_src_dir = src_dir / "demo_samples"
+    for species in ("dog", "cat"):
+        demo_src = demo_src_dir / f"sample_{species}.jpg"
+        demo_dst = samples_dir / f"sample_{species}.jpg"
+        if demo_src.exists():
+            shutil.copy2(demo_src, demo_dst)
+        else:
+            _draw_sample_pet(demo_dst, species)
     _draw_nonpet_ood(samples_dir / "sample_nonpet_ood.jpg")
 
     twin_index = json.loads((dst_dir / "shelter_twin_index.json").read_text(encoding="utf-8"))
     dup_target = samples_dir / "sample_duplicate_scam.jpg"
-    first_dhash = twin_index["pets"][0]["dhash64"] if twin_index.get("pets") else ""
-    matched_img = _find_matching_catalog_image(src_dir, first_dhash) if first_dhash else None
+    matched_img: Path | None = None
+    if thumbs_dst.exists():
+        for pet in twin_index.get("pets", []):
+            cand = thumbs_dst / f"{pet.get('pet_id', '')}.jpg"
+            if cand.exists():
+                matched_img = cand
+                break
+    if matched_img is None:
+        first_dhash = twin_index["pets"][0]["dhash64"] if twin_index.get("pets") else ""
+        matched_img = _find_matching_catalog_image(src_dir, first_dhash) if first_dhash else None
     if matched_img is not None:
         shutil.copy2(matched_img, dup_target)
     else:

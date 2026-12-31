@@ -13,6 +13,8 @@ interface AuditAndEconomicsProps {
   economics: UnitEconomicsArtifact;
 }
 
+const CLOUD_GPU_PER_1K_MAU_USD = 18.0;
+
 export function AuditAndEconomics({
   manifest,
   adoptionModel,
@@ -33,6 +35,38 @@ export function AuditAndEconomics({
   const railFee = rail === 'duitnow' ? 0 : gross * 0.03 + donors * 0.22;
   const net = gross - railFee - monthlyInfra;
   const netMargin = gross > 0 ? (net / gross) * 100 : 0;
+  const netPerDonor =
+    rail === 'duitnow' ? avgGiftUsd : Math.max(0.01, avgGiftUsd * 0.97 - 0.22);
+
+  const costTiers = [
+    {
+      name: 'PawTwin AI (Browser ONNX + Static CDN)',
+      per1k: infraPer1k,
+      highlight: true,
+    },
+    {
+      name: 'Self-Hosted Cloud GPU (T4/L4 Autoscaled)',
+      per1k: CLOUD_GPU_PER_1K_MAU_USD,
+      highlight: false,
+    },
+    {
+      name: 'Multimodal LLM API Wrapper',
+      per1k: llmPer1k,
+      highlight: false,
+    },
+  ].map((tier) => {
+    const monthlyCost = (mau / 1000) * tier.per1k;
+    const tierNet = gross - railFee - monthlyCost;
+    const tierMargin = gross > 0 ? (tierNet / gross) * 100 : 0;
+    const breakEvenDonors = Math.ceil(monthlyCost / netPerDonor);
+    return { ...tier, monthlyCost, tierNet, tierMargin, breakEvenDonors };
+  });
+
+  const vision = manifest.summaries.vision_val;
+  const vm = vision.val_metrics;
+  const teacherRmse = vm.teacher_convnext_rmse;
+  const modalityAblation = adoptionModel.cv_metrics.modality_ablation;
+  const qwk = adoptionModel.cv_metrics.qwk_5class_adoption_speed;
 
   return (
     <div className="stack">
@@ -42,7 +76,8 @@ export function AuditAndEconomics({
             <h2 className="section-title">Unit economics simulator</h2>
             <p className="muted" style={{ marginTop: 4 }}>
               Compare browser-native ONNX + static CDN hosting (${infraPer1k.toFixed(2)} / 1k MAU)
-              against a typical multimodal LLM wrapper (${llmPer1k.toFixed(2)} / 1k MAU).
+              against self-hosted GPU (${CLOUD_GPU_PER_1K_MAU_USD.toFixed(2)} / 1k MAU) and a
+              typical multimodal LLM wrapper (${llmPer1k.toFixed(2)} / 1k MAU).
             </p>
           </div>
           <span className="badge badge-pine">
@@ -114,7 +149,7 @@ export function AuditAndEconomics({
             <div className="stat-value">${gross.toFixed(0)}</div>
           </div>
           <div className="stat-box">
-            <div className="stat-label">FurFund infra + inference</div>
+            <div className="stat-label">PawTwin AI infra + inference</div>
             <div className="stat-value">${monthlyInfra.toFixed(2)}</div>
           </div>
           <div className="stat-box">
@@ -126,11 +161,43 @@ export function AuditAndEconomics({
             <div className="stat-value">${net.toFixed(0)}</div>
           </div>
         </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Architecture</th>
+                <th>Monthly Cost</th>
+                <th>Break-Even Donors/Mo</th>
+                <th>Net to Shelters</th>
+                <th>Net Margin %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {costTiers.map((tier) => (
+                <tr key={tier.name} className={tier.highlight ? 'highlight-row' : undefined}>
+                  <td>
+                    {tier.highlight ? <strong>{tier.name}</strong> : tier.name}
+                  </td>
+                  <td>${tier.monthlyCost.toFixed(2)}</td>
+                  <td>{tier.breakEvenDonors.toLocaleString()}</td>
+                  <td>${tier.tierNet.toFixed(0)}</td>
+                  <td>{tier.tierMargin.toFixed(1)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <div className="grid-equal">
         <section className="panel stack">
-          <h3 className="subsection-title">Model 1 CV — RescuerID-grouped leakage audit</h3>
+          <div className="row-between">
+            <h3 className="subsection-title">Model 1 CV — RescuerID-grouped leakage audit</h3>
+            {qwk !== undefined && (
+              <span className="badge badge-pine">5-class QWK: {qwk.toFixed(4)}</span>
+            )}
+          </div>
           <p className="small muted">{adoptionModel.cv_metrics.cv_scheme}</p>
           <div className="table-wrap">
             <table>
@@ -163,15 +230,98 @@ export function AuditAndEconomics({
             </table>
           </div>
           <div className="alert alert-amber small">
-            Naive leaky StratifiedKFold AUC: {adoptionModel.cv_metrics.naive_leaky_stratified_auc.toFixed(4)}{' '}
-            (inflation:{' '}
+            Naive leaky StratifiedKFold AUC:{' '}
+            {adoptionModel.cv_metrics.naive_leaky_stratified_auc.toFixed(4)} (inflation:{' '}
             {adoptionModel.cv_metrics.rescuer_leakage_inflation >= 0 ? '+' : ''}
             {adoptionModel.cv_metrics.rescuer_leakage_inflation.toFixed(4)} AUC).
           </div>
+          {modalityAblation && (
+            <div className="stack" style={{ gap: 6 }}>
+              <div className="subsection-title">Modality ablation (RescuerID-grouped)</div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Modality stage</th>
+                      <th>ROC AUC</th>
+                      <th>PR AUC</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(modalityAblation).map(([stage, m]) => (
+                      <tr key={stage}>
+                        <td>{stage}</td>
+                        <td>{m.roc_auc.toFixed(4)}</td>
+                        <td>{m.pr_auc.toFixed(4)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="panel stack">
-          <h3 className="subsection-title">Artifact integrity &amp; bundle budget</h3>
+          <h3 className="subsection-title">Model 2 Vision Audit &amp; Distillation Pareto</h3>
+          <p className="small muted">
+            Backbone: <code>{vision.backbone}</code> · Norm:{' '}
+            <code>{vision.normalization ?? 'minus_one_one'}</code> · ONNX:{' '}
+            <strong>{vision.onnx_size_mb.toFixed(2)} MB</strong> · CPU latency:{' '}
+            <strong>{vision.cpu_single_image_latency_ms} ms</strong>
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Benchmark</th>
+                  <th>RMSE</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Mean baseline</td>
+                  <td>{vm.mean_baseline_rmse.toFixed(4)}</td>
+                  <td className="small muted">Global train mean</td>
+                </tr>
+                <tr>
+                  <td>Ridge (oracle 12 traits)</td>
+                  <td>{vm.ridge_on_oracle_traits_rmse.toFixed(4)}</td>
+                  <td className="small muted">Upper-bound trait labels</td>
+                </tr>
+                {teacherRmse !== undefined && (
+                  <tr>
+                    <td>ConvNeXt-Tiny Teacher (GPU)</td>
+                    <td>{teacherRmse.toFixed(4)}</td>
+                    <td className="small muted">~110 MB server model</td>
+                  </tr>
+                )}
+                <tr className="highlight-row">
+                  <td>
+                    <strong>ONNX Student (Browser)</strong>
+                  </td>
+                  <td>
+                    <strong>{vm.onnx_cnn_rmse.toFixed(4)}</strong>
+                  </td>
+                  <td className="small muted">
+                    {teacherRmse !== undefined
+                      ? `${(110 / Math.max(0.1, vision.onnx_size_mb)).toFixed(0)}x smaller`
+                      : `${vision.onnx_size_mb.toFixed(2)} MB edge model`}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted">
+            12-trait macro ROC AUC: <strong>{vm.traits_macro_roc_auc.toFixed(4)}</strong> · Non-pet
+            OOD ROC AUC: <strong>{vm.pet_ood_roc_auc.toFixed(4)}</strong> · dHash clusters:{' '}
+            {vision.n_phash_clusters.toLocaleString()} / {vision.n_images.toLocaleString()} images.
+          </p>
+
+          <h3 className="subsection-title" style={{ marginTop: 4 }}>
+            Artifact integrity &amp; bundle budget
+          </h3>
           <p className="small muted">
             Browser bundle: <strong>{manifest.browser_bundle_total_mb.toFixed(3)} MB</strong> /{' '}
             {manifest.browser_bundle_budget_mb.toFixed(1)} MB limit · Origin:{' '}
@@ -198,8 +348,7 @@ export function AuditAndEconomics({
             </table>
           </div>
           <p className="small muted">
-            Fraud guard CV ROC AUC: {fraudModel.cv_metrics.lightgbm_combined.roc_auc.toFixed(4)} ·
-            Vision ONNX CPU latency: {manifest.summaries.vision_val.cpu_single_image_latency_ms} ms.
+            Fraud guard CV ROC AUC: {fraudModel.cv_metrics.lightgbm_combined.roc_auc.toFixed(4)}.
           </p>
         </section>
       </div>

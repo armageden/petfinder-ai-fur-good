@@ -1,10 +1,28 @@
-import { useMemo, useState } from 'react';
-import { extractAdoptionFeaturesForModel, predictAdoptionFromJson } from '../ml/lgbm';
-import type { AdoptionInput, AdoptionModelArtifact } from '../ml/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  extractAdoptionFeaturesForModel,
+  predictAdoptionFromJson,
+  scoreTfidfText,
+} from '../ml/lgbm';
+import { runVisionInference } from '../ml/vision';
+import type { AdoptionInput, AdoptionModelArtifact, ShelterTwinIndex } from '../ml/types';
+
+export interface LinkedVisionFeatures {
+  pawpularity: number;
+  blurProb: number;
+  eyesProb: number;
+  faceProb: number;
+  photoAmt?: number;
+  previewUrl?: string;
+}
 
 interface ListingWidgetSandboxProps {
   adoptionModel: AdoptionModelArtifact;
   embedOnly?: boolean;
+  linkedVision?: LinkedVisionFeatures | null;
+  onClearLinkedVision?: () => void;
+  onnxUrl?: string;
+  normalization?: 'imagenet' | 'minus_one_one';
 }
 
 const DEFAULT_PET: AdoptionInput = {
@@ -13,6 +31,7 @@ const DEFAULT_PET: AdoptionInput = {
   Breed1: 307,
   Breed2: 0,
   Gender: 2,
+  Color1: 2,
   MaturitySize: 2,
   FurLength: 1,
   Vaccinated: 2,
@@ -26,13 +45,50 @@ const DEFAULT_PET: AdoptionInput = {
   Description: 'Urgent vet medical care needed for rescued stray waiting over 3 months.',
 };
 
+const EMPTY_INDEX: ShelterTwinIndex = {
+  schema_version: '1.0',
+  artifact_origin: 'empty',
+  embedding_dim: 128,
+  quantization: 'symmetric_int8',
+  count: 0,
+  pets: [],
+};
+
 export function ListingWidgetSandbox({
   adoptionModel,
   embedOnly = false,
+  linkedVision = null,
+  onClearLinkedVision,
+  onnxUrl,
+  normalization = 'minus_one_one',
 }: ListingWidgetSandboxProps) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const [pet, setPet] = useState<AdoptionInput>(DEFAULT_PET);
   const [pledgedRm, setPledgedRm] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [localScoring, setLocalScoring] = useState(false);
+  const [localVisionNote, setLocalVisionNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!linkedVision) return;
+    setPet((prev) => ({
+      ...prev,
+      PhotoAmt: linkedVision.photoAmt ?? prev.PhotoAmt,
+      vision_pawpularity: linkedVision.pawpularity,
+      vision_blur_prob: linkedVision.blurProb,
+      vision_eyes_prob: linkedVision.eyesProb,
+      vision_face_prob: linkedVision.faceProb,
+    }));
+    setLocalVisionNote(
+      `Linked #1 Hero photo from Studio (Pawpularity ${linkedVision.pawpularity.toFixed(1)}).`
+    );
+  }, [linkedVision]);
+
+  const isMultimodal = adoptionModel.feature_names.length > 23;
+  const tfidfScore = useMemo(
+    () => (adoptionModel.tfidf_model ? scoreTfidfText(pet.Description, adoptionModel.tfidf_model) : null),
+    [adoptionModel.tfidf_model, pet.Description]
+  );
 
   const prediction = useMemo(() => {
     const feats = extractAdoptionFeaturesForModel(pet, adoptionModel);
@@ -53,9 +109,43 @@ export function ListingWidgetSandbox({
     [adoptionModel]
   );
 
+  const scoreDirectPhoto = async (file: File) => {
+    if (!onnxUrl || !file.type.startsWith('image/')) return;
+    setLocalScoring(true);
+    setLocalVisionNote('Scoring uploaded photo locally with ONNX...');
+    try {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Could not decode image.'));
+        img.src = url;
+      });
+      const analysis = await runVisionInference(img, EMPTY_INDEX, onnxUrl, normalization);
+      const byName = (name: string, fb: number) =>
+        analysis.traits.find((t) => t.name === name)?.probability ?? fb;
+      setPet((prev) => ({
+        ...prev,
+        PhotoAmt: Math.max(1, prev.PhotoAmt),
+        vision_pawpularity: analysis.pawpularity,
+        vision_blur_prob: byName('Blur', 0.05),
+        vision_eyes_prob: byName('Eyes', 0.75),
+        vision_face_prob: byName('Face', 0.85),
+      }));
+      setLocalVisionNote(
+        `Scored locally (${analysis.inferenceMs.toFixed(0)} ms): Pawpularity ${analysis.pawpularity.toFixed(1)}, Eyes ${Math.round(byName('Eyes', 0) * 100)}%, Face ${Math.round(byName('Face', 0) * 100)}%.`
+      );
+    } catch (err) {
+      setLocalVisionNote(err instanceof Error ? err.message : 'Local photo scoring failed.');
+    } finally {
+      setLocalScoring(false);
+    }
+  };
+
   const embedSnippet = `<iframe
   src="${typeof window !== 'undefined' ? window.location.origin + window.location.pathname : 'https://example.github.io/petfinder-ai-fur-good/'}?embed=widget"
-  title="FurFund AI Care-Funding Bar"
+  title="PawTwin AI Care-Funding Bar"
   style="width:100%;max-width:720px;height:210px;border:0;border-radius:10px;"
   loading="lazy"
 ></iframe>`;
@@ -137,6 +227,82 @@ export function ListingWidgetSandbox({
           </p>
         </div>
 
+        <div className="panel-tint stack" style={{ gap: 8 }}>
+          <div className="row-between">
+            <span className="small" style={{ fontWeight: 600 }}>
+              Multimodal feature status
+            </span>
+            <span className={`badge ${isMultimodal ? 'badge-pine' : 'badge-amber'}`}>
+              {isMultimodal
+                ? `${adoptionModel.feature_names.length}-feat Multimodal (Tabular + TF-IDF + Vision)`
+                : '23-feat v1 Tabular (upgrade ready for v2 weights)'}
+            </span>
+          </div>
+          {tfidfScore !== null && (
+            <p className="small muted">
+              Live 400-term TF-IDF description log-odds:{' '}
+              <strong>{tfidfScore >= 0 ? '+' : ''}{tfidfScore.toFixed(3)}</strong>
+            </p>
+          )}
+          {pet.vision_pawpularity !== undefined ? (
+            <div className="row-between small muted">
+              <span>
+                Linked ONNX Vision: Pawpularity{' '}
+                <strong>{pet.vision_pawpularity.toFixed(1)}</strong> · Eyes{' '}
+                {Math.round((pet.vision_eyes_prob ?? 0) * 100)}% · Face{' '}
+                {Math.round((pet.vision_face_prob ?? 0) * 100)}% · Blur{' '}
+                {Math.round((pet.vision_blur_prob ?? 0) * 100)}%
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={() => {
+                  setPet((prev) => ({
+                    ...prev,
+                    vision_pawpularity: undefined,
+                    vision_blur_prob: undefined,
+                    vision_eyes_prob: undefined,
+                    vision_face_prob: undefined,
+                  }));
+                  setLocalVisionNote(null);
+                  onClearLinkedVision?.();
+                }}
+              >
+                Clear
+              </button>
+            </div>
+          ) : (
+            <p className="small muted">
+              No live photo linked yet. Upload below or send a #1 Hero photo from Rescuer Mode.
+            </p>
+          )}
+          {onnxUrl && (
+            <div className="row">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void scoreDirectPhoto(f);
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={localScoring}
+                style={{ padding: '6px 12px', fontSize: 13 }}
+                onClick={() => fileRef.current?.click()}
+              >
+                {localScoring ? 'Scoring...' : 'Score a photo directly here'}
+              </button>
+              {localVisionNote && <span className="small muted">{localVisionNote}</span>}
+            </div>
+          )}
+        </div>
+
         <div className="field-grid">
           <div className="field">
             <label htmlFor="pet-type">Species</label>
@@ -159,6 +325,22 @@ export function ListingWidgetSandbox({
               value={pet.Age}
               onChange={(e) => setPet({ ...pet, Age: Number(e.target.value) || 0 })}
             />
+          </div>
+          <div className="field">
+            <label htmlFor="pet-color">Color / coat</label>
+            <select
+              id="pet-color"
+              value={pet.Color1 ?? 2}
+              onChange={(e) => setPet({ ...pet, Color1: Number(e.target.value) })}
+            >
+              <option value={1}>Black</option>
+              <option value={2}>Brown</option>
+              <option value={3}>Golden</option>
+              <option value={4}>Yellow</option>
+              <option value={5}>Cream</option>
+              <option value={6}>Gray</option>
+              <option value={7}>White</option>
+            </select>
           </div>
           <div className="field">
             <label htmlFor="pet-sterilized">Sterilized</label>

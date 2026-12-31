@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AuditAndEconomics } from './components/AuditAndEconomics';
 import { FraudShieldConsole } from './components/FraudShieldConsole';
-import { ListingWidgetSandbox } from './components/ListingWidgetSandbox';
+import {
+  ListingWidgetSandbox,
+  type LinkedVisionFeatures,
+} from './components/ListingWidgetSandbox';
 import { ShelterTwinStudio } from './components/ShelterTwinStudio';
 import type {
   AdoptionModelArtifact,
@@ -18,6 +21,7 @@ export function App() {
   const [tab, setTab] = useState<TabKey>('studio');
   const [artifacts, setArtifacts] = useState<LoadedArtifacts | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [linkedVision, setLinkedVision] = useState<LinkedVisionFeatures | null>(null);
 
   const isEmbedWidget = useMemo(
     () => new URLSearchParams(window.location.search).get('embed') === 'widget',
@@ -164,12 +168,26 @@ export function App() {
 
       {tab === 'studio' && (
         <ShelterTwinStudio
+          artBase={artBase}
+          adoptionModel={artifacts.adoptionModel}
           twinIndex={artifacts.twinIndex}
+          onnxUrl={`${artBase}/pawpularity_multitask.onnx`}
+          normalization={artifacts.manifest.summaries.vision_val.normalization ?? 'minus_one_one'}
+          onSendToWidget={(vision) => {
+            setLinkedVision(vision);
+            setTab('widget');
+          }}
+        />
+      )}
+      {tab === 'widget' && (
+        <ListingWidgetSandbox
+          adoptionModel={artifacts.adoptionModel}
+          linkedVision={linkedVision}
+          onClearLinkedVision={() => setLinkedVision(null)}
           onnxUrl={`${artBase}/pawpularity_multitask.onnx`}
           normalization={artifacts.manifest.summaries.vision_val.normalization ?? 'minus_one_one'}
         />
       )}
-      {tab === 'widget' && <ListingWidgetSandbox adoptionModel={artifacts.adoptionModel} />}
       {tab === 'fraud' && (
         <FraudShieldConsole
           fraudModel={artifacts.fraudModel}

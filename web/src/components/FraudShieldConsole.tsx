@@ -29,7 +29,12 @@ const PRESETS: Record<string, { label: string; vec: number[] }> = {
   },
 };
 
-export function FraudShieldConsole({ fraudModel, twinIndex, onnxUrl, normalization = 'minus_one_one' }: FraudShieldConsoleProps) {
+export function FraudShieldConsole({
+  fraudModel,
+  twinIndex,
+  onnxUrl,
+  normalization = 'minus_one_one',
+}: FraudShieldConsoleProps) {
   const [vec, setVec] = useState<number[]>(PRESETS.legit.vec);
   const [activePreset, setActivePreset] = useState('legit');
   const [dedupInfo, setDedupInfo] = useState<string | null>(null);
@@ -51,6 +56,7 @@ export function FraudShieldConsole({ fraudModel, twinIndex, onnxUrl, normalizati
 
   const base = import.meta.env.BASE_URL || './';
   const dupSampleUrl = `${base.endsWith('/') ? base : `${base}/`}samples/sample_duplicate_scam.jpg`;
+  const evasion = fraudModel.cv_metrics.evasion_stress_test;
 
   const updateIndex = (idx: number, value: number) => {
     setActivePreset('custom');
@@ -98,7 +104,7 @@ export function FraudShieldConsole({ fraudModel, twinIndex, onnxUrl, normalizati
     setPowRunning(true);
     setPowStatus('Solving SHA-256 12-leading-zero-bit Proof-of-Work in browser...');
     try {
-      const res = await solveHashcashPoW(`furfund:${Date.now()}`, 12);
+      const res = await solveHashcashPoW(`pawtwin:${Date.now()}`, 12);
       setPowStatus(
         `Solved nonce ${res.nonce} in ${res.solveMs.toFixed(0)} ms (sha256: ${res.hashHex.slice(0, 14)}...).`
       );
@@ -117,6 +123,11 @@ export function FraudShieldConsole({ fraudModel, twinIndex, onnxUrl, normalizati
             Model 3 combines visual deduplication signals with behavioral velocity to protect
             shelters at a 1% false-positive ceiling.
           </p>
+          {fraudModel.visual_benchmark_source && (
+            <p className="small muted" style={{ marginTop: 4 }}>
+              Visual benchmark: <code>{fraudModel.visual_benchmark_source}</code>
+            </p>
+          )}
         </div>
 
         <div className="row">
@@ -271,14 +282,20 @@ export function FraudShieldConsole({ fraudModel, twinIndex, onnxUrl, normalizati
                   <td>Visual deduplication only</td>
                   <td>{fraudModel.cv_metrics.ablation_visual_dedup_only.roc_auc.toFixed(4)}</td>
                   <td>
-                    {(fraudModel.cv_metrics.ablation_visual_dedup_only.recall_at_1pct_fpr * 100).toFixed(1)}%
+                    {(
+                      fraudModel.cv_metrics.ablation_visual_dedup_only.recall_at_1pct_fpr * 100
+                    ).toFixed(1)}
+                    %
                   </td>
                 </tr>
                 <tr>
                   <td>Behavioral velocity only</td>
                   <td>{fraudModel.cv_metrics.ablation_behavioral_only.roc_auc.toFixed(4)}</td>
                   <td>
-                    {(fraudModel.cv_metrics.ablation_behavioral_only.recall_at_1pct_fpr * 100).toFixed(1)}%
+                    {(
+                      fraudModel.cv_metrics.ablation_behavioral_only.recall_at_1pct_fpr * 100
+                    ).toFixed(1)}
+                    %
                   </td>
                 </tr>
                 <tr>
@@ -290,13 +307,54 @@ export function FraudShieldConsole({ fraudModel, twinIndex, onnxUrl, normalizati
                   </td>
                   <td>
                     <strong>
-                      {((fraudModel.cv_metrics.lightgbm_combined.recall_at_1pct_fpr ?? 0) * 100).toFixed(1)}%
+                      {(
+                        (fraudModel.cv_metrics.lightgbm_combined.recall_at_1pct_fpr ?? 0) * 100
+                      ).toFixed(1)}
+                      %
                     </strong>
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
+        </div>
+
+        <div className="panel-tint stack" style={{ gap: 8 }}>
+          <div className="subsection-title">Adversarial slow-bot evasion stress test</div>
+          {evasion ? (
+            <div className="stat-strip">
+              <div className="stat-box">
+                <div className="stat-label">Without PoW</div>
+                <div className="stat-value">
+                  {(evasion.slow_bot_recall_without_pow * 100).toFixed(1)}%
+                </div>
+              </div>
+              <div className="stat-box">
+                <div className="stat-label">With SHA-256 PoW</div>
+                <div className="stat-value">
+                  {(evasion.slow_bot_recall_with_pow * 100).toFixed(1)}%
+                </div>
+              </div>
+              <div className="stat-box">
+                <div className="stat-label">Recall gain</div>
+                <div className="stat-value">
+                  +
+                  {(
+                    (evasion.slow_bot_recall_with_pow - evasion.slow_bot_recall_without_pow) *
+                    100
+                  ).toFixed(1)}{' '}
+                  pp
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="small muted">
+              Currently displaying v1 synthetic behavioral baseline (AUC{' '}
+              {fraudModel.cv_metrics.lightgbm_combined.roc_auc.toFixed(4)} is unrealistically
+              separable). v2 artifacts add real cropped/re-saved PetFinder stolen-photo positives vs
+              nearest-neighbor legitimate hard negatives and this slow-bot PoW evasion benchmark.
+            </p>
+          )}
         </div>
       </section>
     </div>

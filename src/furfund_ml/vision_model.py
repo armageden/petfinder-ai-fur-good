@@ -738,7 +738,9 @@ def build_shelter_twin_index(
         with_photos = df[pd.to_numeric(df["PhotoAmt"], errors="coerce").fillna(0) > 0]
         if len(with_photos) >= min(20, max_items):
             df = with_photos
-    df = df.sort_values("long_stay_risk", ascending=False).head(max_items).reset_index(drop=True)
+    df_sorted = df.sort_values("long_stay_risk", ascending=False).reset_index(drop=True)
+    held_out_df = df_sorted.iloc[max_items:].reset_index(drop=True)
+    df = df_sorted.head(max_items).reset_index(drop=True)
 
     fallback_pool: list[Path] = []
     if fallback_images_dir is not None and fallback_images_dir.exists():
@@ -821,6 +823,36 @@ def build_shelter_twin_index(
             }
         )
 
+    # Save up to 1 held-out Dog and 1 held-out Cat photo (not in twin_index)
+    # so live demo judges can test real non-duplicate photos that pass the OOD gate.
+    demo_samples_saved = 0
+    if adoption_images_dir is not None and adoption_images_dir.exists() and len(held_out_df) > 0:
+        demo_dir = out_path.parent / "demo_samples"
+        saved_demo: dict[str, bool] = {"Dog": False, "Cat": False}
+        for _didx, drow in held_out_df.iterrows():
+            sp = "Dog" if int(drow.get("Type", 1)) == 1 else "Cat"
+            if saved_demo[sp]:
+                continue
+            dpid = str(drow.get("PetID", ""))
+            dcand = adoption_images_dir / f"{dpid}-1.jpg"
+            if not dcand.exists():
+                continue
+            try:
+                with Image.open(dcand) as dim:
+                    drgb = dim.convert("RGB")
+                    dw, dh = drgb.size
+                    dside = min(dw, dh)
+                    dcrop = drgb.crop(((dw - dside) // 2, (dh - dside) // 2, (dw + dside) // 2, (dh + dside) // 2))
+                    dcrop = dcrop.resize((320, 320), Image.Resampling.LANCZOS)
+                    demo_dir.mkdir(parents=True, exist_ok=True)
+                    dcrop.save(demo_dir / f"sample_{sp.lower()}.jpg", format="JPEG", quality=88)
+                    saved_demo[sp] = True
+                    demo_samples_saved += 1
+            except Exception:
+                continue
+            if saved_demo["Dog"] and saved_demo["Cat"]:
+                break
+
     payload = {
         "schema_version": SCHEMA_VERSION,
         "artifact_origin": artifact_origin,
@@ -828,6 +860,7 @@ def build_shelter_twin_index(
         "quantization": "symmetric_int8",
         "count": len(records),
         "thumb_count": saved_thumbs["Dog"] + saved_thumbs["Cat"],
+        "demo_samples_count": demo_samples_saved,
         "pets": records,
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)

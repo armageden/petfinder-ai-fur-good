@@ -18,7 +18,8 @@ last_verified: 2026-12-31
 Shelters and individual rescuers on PetFinder.my struggle with donor fatigue from static Donate Now buttons and cannot afford cloud GPU or LLM API bills. **PawTwin AI** (contest entry — not an official PetFinder.my service) converts everyday browsing and pet-owner moments into micro-sponsorships at near-zero operating cost:
 
 - **Embeddable Listing Bar:** Placed on PetFinder.my adoption pages (demonstrated on a synthetic sandbox; zero live scraping), highlighting calibrated long-stay risk and concrete care milestones (RM 15 Deworming, RM 30 Vaccination, RM 60 Sterilization).
-- **Rescue Twin Studio:** Pet owners upload their own pet photo for free instant photo diagnostics and match to an overlooked shelter twin (`300` high-urgency pets indexed locally), then unlock a shareable Twin Impact Card via simulated DuitNow QR micro-sponsorship (RM 15–60).
+- **Rescue Twin Studio (Donor Mode):** Pet owners upload their own pet photo for free instant photo diagnostics and match to an overlooked shelter twin (`300` high-urgency pets indexed locally, credited thumbnails supported when present), then unlock a shareable side-by-side Twin Impact Card via simulated DuitNow QR micro-sponsorship (RM 15–60).
+- **Multi-Photo Rescuer Campaign Optimizer (Rescuer Mode):** Rescuers upload 1–5 rescue photos to rank the highest-Pawpularity hero image in-browser, block non-pet flyers/OOD images, fuse live ONNX visual outputs directly into Model 1, and export a 1080×1080 adoption & micro-funding poster PNG.
 - **Simulated Hooks:** Payment settlement (DuitNow QR 0% NGO vs Stripe MY 3% + RM 1) and pledge persistence are simulated client-side so judges can test fresh inputs safely without real charges.
 
 ## Data Science & Validation (30%)
@@ -38,7 +39,7 @@ All models trained end-to-end on real PetFinder.my competition data on Kaggle **
 ## Unit Economics & Margin (10%)
 
 - **Browser-native inference:** `$0.00 / 1,000 MAU` (`onnxruntime-web` single-thread WASM).
-- **Static hosting + KV reserve:** `$0.25 / 1,000 MAU` vs `$72.00 / 1,000 MAU` typical multimodal LLM wrapper (`288x` lower cost).
+- **Static hosting + KV reserve (3-tier dual cost):** `$0.25 / 1,000 MAU` (Browser ONNX + Static CDN) vs `$18.00 / 1,000 MAU` (Self-Hosted Cloud GPU) vs `$72.00 / 1,000 MAU` (typical multimodal LLM wrapper — `288x` higher cost). Interactive Audit UI computes live break-even donors per month for every tier.
 - **Fundraising sensitivity (per 1,000 MAU):** Bear (`1.5%` x `$3`) = `$45` (`99.44%` net DuitNow NGO, `$40.10` Stripe MY); Base (`3.5%` x `$5`) = `$175` (`99.86%` DuitNow NGO, `$161.80` Stripe MY); Bull (`6.0%` x `$6`) = `$360` (`99.93%` DuitNow NGO, `$335.75` Stripe MY).
 
 ## Honest Limitations

@@ -35,8 +35,8 @@ last_verified: 2026-12-31
 - **Modality ablation & QWK:** `train_adoption_model` reports 4-stage `RescuerID`-grouped ablation (including sentiment JSON files when available) plus 5-class `AdoptionSpeed` QWK.
 - **AIPW overlap guard:** Interventions with fewer than 5 treated or control samples return `null` uplift instead of dividing by zero.
 - **Teacher -> Student ONNX export:** `train_vision_model` applies ImageNet normalization, augmentations, differential LRs, and optional `convnext_tiny` Teacher distillation into `mobilenetv3_small_100` (or `FurFundVisionNet` offline fallback), exporting opset-17 static graph with 4 outputs (`pawpularity`, `traits_logits`, `embedding`, `pet_ood_logit`) and `dynamo=False` when supported.
-- **Real hard-negative fraud & thumbnails:** `build_shelter_twin_index` exports up to 24 credited `240x240` JPEG thumbnails (twin_thumbs directory), and `train_fraud_model` builds cropped/re-saved stolen-photo positives vs nearest-neighbor legitimate negatives plus a slow-bot evasion stress test.
-- **Recursive discovery & photo priority:** `discover_datasets` locates sentiment JSON folders and falls back to header-verified `rglob` scanning for nested Kaggle archives; `build_shelter_twin_index` prefers rows with `PhotoAmt > 0`.
+- **Real hard-negative fraud, thumbnails & held-out demo samples:** `build_shelter_twin_index` exports up to 24 credited `240x240` JPEG thumbnails (twin_thumbs directory) plus 1 held-out Dog and 1 held-out Cat `320x320` JPEG (demo_samples directory) for non-duplicate live testing, and `train_fraud_model` builds cropped/re-saved stolen-photo positives vs nearest-neighbor legitimate negatives plus a slow-bot evasion stress test.
+- **Recursive discovery, photo priority & Kaggle metadata:** `discover_datasets` locates sentiment JSON folders and falls back to header-verified `rglob` scanning for nested Kaggle archives; `build_shelter_twin_index` prefers rows with `PhotoAmt > 0`; `notebooks/kernel-metadata.json` configures GPU T4 pushes via Kaggle CLI.
 - **Payload budget:** Combined browser artifacts stay under `15.0 MB` and are SHA256-indexed in the manifest.
 
 ## Change Impact
@@ -54,5 +54,6 @@ last_verified: 2026-12-31
 - `src/furfund_ml/vision_model.py`
 - `src/furfund_ml/fraud_model.py`
 - `src/furfund_ml/economics.py`
+- `notebooks/kernel-metadata.json`
 - `tests/test_splits.py`
 - `tests/test_parity_and_pipeline.py`

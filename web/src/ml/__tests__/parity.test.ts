@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import fixture from './python_parity_fixture.json';
 import {
-  extractAdoptionFeatures,
   extractAdoptionFeaturesForModel,
   predictAdoptionFromJson,
   predictFraudFromJson,
@@ -21,10 +20,10 @@ const fraudModel = JSON.parse(
 ) as FraudModelArtifact;
 
 describe('Python ↔ TypeScript ML Parity', () => {
-  it('extracts identical 23 adoption features as Python', () => {
+  it('extracts identical adoption features as Python', () => {
     expect(adoptionModel.feature_names).toEqual(fixture.adoption_feature_names);
     for (const tc of fixture.adoption_cases) {
-      const tsFeats = extractAdoptionFeatures(tc.input as AdoptionInput);
+      const tsFeats = extractAdoptionFeaturesForModel(tc.input as AdoptionInput, adoptionModel);
       expect(tsFeats).toHaveLength(tc.features.length);
       for (let i = 0; i < tsFeats.length; i += 1) {
         expect(Math.abs(tsFeats[i] - tc.features[i])).toBeLessThan(1e-6);
@@ -34,7 +33,7 @@ describe('Python ↔ TypeScript ML Parity', () => {
 
   it('matches Python adoption LightGBM + isotonic predictions within 1e-5', () => {
     for (const tc of fixture.adoption_cases) {
-      const tsFeats = extractAdoptionFeatures(tc.input as AdoptionInput);
+      const tsFeats = extractAdoptionFeaturesForModel(tc.input as AdoptionInput, adoptionModel);
       const { rawProb, calibratedProb } = predictAdoptionFromJson(adoptionModel, tsFeats);
       expect(Math.abs(rawProb - tc.raw_prob)).toBeLessThan(1e-5);
       expect(Math.abs(calibratedProb - tc.calibrated_prob)).toBeLessThan(1e-5);
