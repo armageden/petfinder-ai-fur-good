@@ -1,0 +1,58 @@
+---
+description: Browser-side ONNX Runtime Web WASM inference, pure-TS LightGBM parity, and 4 studio views.
+universe: live
+covers:
+  - web/src/ml/types.ts
+  - web/src/ml/lgbm.ts
+  - web/src/ml/vision.ts
+  - web/src/ml/twinCard.ts
+  - web/src/App.tsx
+  - web/src/components/ShelterTwinStudio.tsx
+  - web/src/components/ListingWidgetSandbox.tsx
+  - web/src/components/FraudShieldConsole.tsx
+  - web/src/components/AuditAndEconomics.tsx
+symbols:
+  - LoadedArtifacts
+  - extractAdoptionFeatures
+  - predictAdoptionFromJson
+  - predictFraudFromJson
+  - runVisionInference
+  - solveHashcashPoW
+  - renderTwinImpactCard
+  - ShelterTwinStudio
+  - ListingWidgetSandbox
+  - FraudShieldConsole
+  - AuditAndEconomics
+last_verified: 2026-12-31
+---
+
+# Browser Inference and UI Architecture
+
+**Back:** [00-overview](./00-overview.md)
+
+## Invariants
+
+- **Single-thread WASM:** `ort.env.wasm.numThreads = 1` keeps ONNX Runtime Web functional on static hosts without COOP/COEP headers.
+- **Zero server inference:** All scoring (vision CNN, dHash64 deduplication, LightGBM trees, isotonic calibration, SHA-256 PoW) executes locally in browser.
+- **Honest UI badges:** `App` reads `artifact_origin` directly and displays a synthetic banner for `smoke_test_synthetic` artifacts.
+- **Embed mode:** Query parameter `?embed=widget` mounts only `ListingWidgetSandbox` for PetFinder.my iframe previews.
+- **Simulated payments only:** Checkout displays DuitNow QR vs Stripe MY splits without real charges or card inputs.
+
+## Change Impact
+
+- **Hits:** Changes to `web/src/ml/lgbm.ts` or `web/src/ml/types.ts` require running `npm test` inside `web/` to confirm `1e-5` Python parity.
+- **Does not hit:** Python training code unless artifact schemas change.
+- **External consumers:** End users and Kaggle judges testing fresh uploads in browsers.
+
+## See
+
+- `web/src/ml/types.ts`
+- `web/src/ml/lgbm.ts`
+- `web/src/ml/vision.ts`
+- `web/src/ml/twinCard.ts`
+- `web/src/ml/__tests__/parity.test.ts`
+- `web/src/App.tsx`
+- `web/src/components/ShelterTwinStudio.tsx`
+- `web/src/components/ListingWidgetSandbox.tsx`
+- `web/src/components/FraudShieldConsole.tsx`
+- `web/src/components/AuditAndEconomics.tsx`

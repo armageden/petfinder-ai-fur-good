@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "furfund-ml"
+version = "0.1.0"
+description = "Client-side ML, calibrated adoption-risk, and anti-fraud pipeline for PetFinder.my AI Fur Good"
+requires-python = ">=3.12,<3.14"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.26,<3",
+    "pandas>=2.2,<3",
+    "scipy>=1.13,<2",
+    "scikit-learn>=1.5,<2",
+    "lightgbm>=4.3,<5",
+    "torch>=2.4,<3",
+    "onnx>=1.16,<2",
+    "onnxruntime>=1.19,<2",
+    "pillow>=10.3,<13",
+    "nbformat>=5.10,<6",
+    "pytest>=8.2,<10",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/furfund_ml"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

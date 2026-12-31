@@ -1,0 +1,44 @@
+---
+description: Run smoke or Kaggle-backed ML training and sync SHA256-verified browser artifacts.
+universe: live
+covers:
+  - scripts/build_notebook.py
+  - scripts/sync_artifacts.py
+  - src/furfund_ml/pipeline.py
+symbols:
+  - build_notebook
+  - sync_artifacts
+  - run_pipeline
+last_verified: 2026-12-31
+---
+
+# Run ML Pipeline and Sync Artifacts
+
+**Back:** [00-overview](./00-overview.md)
+
+## Goal
+
+Generate the reproducible Kaggle GPU notebook, run local synthetic verification or Kaggle-data training, and copy SHA256-verified browser artifacts plus the TypeScript parity fixture into `web/`.
+
+## Steps
+
+1. Sync Python 3.12 dependencies with `uv sync --python 3.12`.
+2. Regenerate the Kaggle notebook with `uv run python scripts/build_notebook.py`.
+3. Run the local smoke pipeline: `uv run python -m furfund_ml.pipeline --smoke --out-dir artifacts --epochs 1`.
+4. Verify SHA256s, create sample test images, and emit the Vitest parity fixture: `uv run python scripts/sync_artifacts.py`.
+5. Run Python tests: `uv run pytest -v`.
+
+To replace smoke outputs with real competition weights, run `notebooks/petfinder_ai_fur_good_pipeline.ipynb` on Kaggle GPU (`SMOKE_MODE = False`), copy the downloaded outputs into `artifacts/`, and re-run step 4.
+
+## Change Impact
+
+- **Hits:** `web/src/ml/__tests__/python_parity_fixture.json`, `web/public/samples/*.jpg`, and browser artifact bundle size checks (`< 15 MB`).
+- **Does not hit:** `scripts/docs-check.py` config unless new modules are added.
+- **External consumers:** `.github/workflows/deploy-pages.yml` checks for synced artifacts during static builds.
+
+## See
+
+- `src/furfund_ml/pipeline.py`
+- `scripts/build_notebook.py`
+- `scripts/sync_artifacts.py`
+- `notebooks/petfinder_ai_fur_good_pipeline.ipynb`
