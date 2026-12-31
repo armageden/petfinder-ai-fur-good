@@ -154,7 +154,13 @@ def _build_backbone(backbone: str) -> tuple[nn.Module, str]:
                     self.enc = timm.create_model(
                         "mobilenetv3_small_100", pretrained=True, num_classes=0
                     )
-                    dim = self.enc.num_features
+                    # mobilenetv3_small_100 reports num_features=576 before conv_head,
+                    # whereas forward(num_classes=0) outputs 1024-d pooled features.
+                    was_training = self.enc.training
+                    self.enc.eval()
+                    with torch.no_grad():
+                        dim = int(self.enc(torch.zeros(1, 3, IMAGE_SIZE, IMAGE_SIZE)).shape[1])
+                    self.enc.train(was_training)
                     self.head_paw = nn.Linear(dim, 1)
                     self.head_traits = nn.Linear(dim, len(PAWPULARITY_TRAITS))
                     self.head_emb = nn.Linear(dim, 128)

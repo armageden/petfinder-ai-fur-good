@@ -25,9 +25,9 @@ Shelters and individual rescuers on PetFinder.my struggle with donor fatigue fro
 
 All models train end-to-end in `notebooks/petfinder_ai_fur_good_pipeline.ipynb` with zero leakage:
 
-- **Model 1 (Adoption-Risk + AIPW Uplift):** `StratifiedGroupKFold` grouped by `RescuerID`, comparing Dummy, Logistic, LightGBM, and Isotonic-calibrated LightGBM on ROC AUC, PR AUC, Brier, and 10-bin ECE. Includes naive leaky `StratifiedKFold` inflation audit and Rescuer-clustered AIPW observational uplift with explicit confounding warnings.
+- **Model 1 (Adoption-Risk + AIPW Uplift):** `StratifiedGroupKFold` grouped by `RescuerID` across `14,993` profiles (`5,595` unique rescuers; top rescuer holds `459` listings), comparing Dummy, Logistic, LightGBM, and Isotonic-calibrated LightGBM on ROC AUC, PR AUC, Brier, and 10-bin ECE. Includes naive leaky `StratifiedKFold` inflation audit and Rescuer-clustered AIPW observational uplift with explicit confounding warnings.
   - Real Kaggle metrics: `[PENDING_KAGGLE_GPU_RUN]`
-- **Model 2 (Multi-Task Vision ONNX):** `dHash`-grouped `StratifiedGroupKFold` (Hamming `<= 6`), auto-selecting `mobilenetv3_small_100` on Kaggle GPU (with automatic `FurFundVisionNet` offline fallback), exporting opset-17 static-graph ONNX predicting Pawpularity, 12 composition traits, 128-d L2-normalized embedding, and non-pet OOD logit.
+- **Model 2 (Multi-Task Vision ONNX):** `dHash`-grouped `StratifiedGroupKFold` (Hamming `<= 6`) across `9,912` images (`9,883` unique clusters; `29` near-duplicates collapsed), auto-selecting `mobilenetv3_small_100` on Kaggle GPU (forward-probed head dimension + automatic `FurFundVisionNet` offline fallback), exporting opset-17 static-graph ONNX predicting Pawpularity, 12 composition traits, 128-d L2-normalized embedding, and non-pet OOD logit.
   - Real Kaggle metrics: `[PENDING_KAGGLE_GPU_RUN]`
 - **Model 3 (Scam & Bot Shield):** 5-fold CV LightGBM combining visual deduplication (`dHash` + cosine) and behavioral velocity at a 1% FPR ceiling, paired with browser `crypto.subtle` SHA-256 Proof-of-Work.
   - Real Kaggle metrics: `[PENDING_KAGGLE_GPU_RUN]`
