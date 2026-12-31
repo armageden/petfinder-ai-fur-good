@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0",
+  "artifact_origin": "kaggle_trained",
+  "browser_bundle_total_mb": 8.8121,
+  "browser_bundle_budget_mb": 15.0,
+  "artifacts": {
+    "adoption_risk_model.json": {
+      "size_bytes": 1373455,
+      "size_mb": 1.3098,
+      "sha256": "dddab3d990f16f483a51868f1029abe6bd6b3604c38ad1ec95d8f8e4b9a1ce1d"
+    },
+    "pawpularity_multitask.onnx": {
+      "size_bytes": 6664162,
+      "size_mb": 6.3554,
+      "sha256": "525010294c7562cf8abcb3482aff039f06fefbf038970735c1d64a9f4632f8a1"
+    },
+    "shelter_twin_index.json": {
+      "size_bytes": 260170,
+      "size_mb": 0.2481,
+      "sha256": "6eb27123f0249ce14b938fd8eb21d017d666461f9a5c9de234439bab113228d1"
+    },
+    "fraud_bot_guard.json": {
+      "size_bytes": 942359,
+      "size_mb": 0.8987,
+      "sha256": "ecafa71f1ab57452dd7d565b53c533a5cd73dcb40443b81665367047c04b9a2f"
+    },
+    "unit_economics.json": {
+      "size_bytes": 1786,
+      "size_mb": 0.0017,
+      "sha256": "b3e7241bc692af511988183ebc0cca60b1d700487e55633b4519e3fce6974d1d"
+    }
+  },
+  "summaries": {
+    "adoption_cv": {
+      "cv_scheme": "StratifiedGroupKFold(n_splits=5, group=RescuerID)",
+      "dummy": {
+        "roc_auc": 0.46948121344636246,
+        "pr_auc": 0.26663449174941123,
+        "brier_score": 0.20184913762682172,
+        "ece_10bin": 0.0005524440489882432
+      },
+      "logistic_regression": {
+        "roc_auc": 0.7002852983521901,
+        "pr_auc": 0.46169430393064986,
+        "brier_score": 0.18173362081874325,
+        "ece_10bin": 0.010929122607666892
+      },
+      "lightgbm_raw": {
+        "roc_auc": 0.7289111371475753,
+        "pr_auc": 0.49564391703096927,
+        "brier_score": 0.17476358426965927,
+        "ece_10bin": 0.01363446936444121
+      },
+      "lightgbm_isotonic_calibrated": {
+        "roc_auc": 0.7237081295298791,
+        "pr_auc": 0.4850389429980924,
+        "brier_score": 0.17542008840032186,
+        "ece_10bin": 0.0064869849848131185
+      },
+      "naive_leaky_stratified_auc": 0.7555628775754449,
+      "rescuer_leakage_inflation": 0.03185474804556587
+    },
+    "vision_val": {
+      "schema_version": "1.0",
+      "artifact_origin": "kaggle_trained",
+      "backbone": "timm_mobilenetv3_small_100",
+      "runtime_verifier": "pytorch_cpu_fallback",
+      "onnx_file": "pawpularity_multitask.onnx",
+      "onnx_size_mb": 6.3554,
+      "cpu_single_image_latency_ms": 12.09,
+      "n_images": 9912,
+      "n_phash_clusters": 9883,
+      "cv_scheme": "StratifiedGroupKFold(n_splits=5, group=dHashCluster)",
+      "val_metrics": {
+        "mean_baseline_rmse": 20.5526,
+        "ridge_on_oracle_traits_rmse": 20.5421,
+        "onnx_cnn_rmse": 20.4792,
+        "traits_macro_roc_auc": 0.7087,
+        "pet_ood_roc_auc": 1.0
+      }
+    },
+    "shelter_twin_count": 300,
+    "fraud_cv": {
+      "logistic_regression": {
+        "roc_auc": 1.0,
+        "pr_auc": 0.9999,
+        "recall_at_1pct_fpr": 1.0,
+        "precision_at_10pct": 1.0
+      },
+      "lightgbm_combined": {
+        "roc_auc": 0.9999,
+        "pr_auc": 0.9993,
+        "recall_at_1pct_fpr": 0.9952,
+        "precision_at_10pct": 1.0
+      },
+      "ablation_visual_dedup_only": {
+        "roc_auc": 0.9027,
+        "recall_at_1pct_fpr": 0.5619
+      },
+      "ablation_behavioral_only": {
+        "roc_auc": 0.9888,
+        "recall_at_1pct_fpr": 0.881
+      }
+    },
+    "unit_economics_per_1k_mau": {
+      "browser_inference_usd": 0.0,
+      "static_asset_cdn_usd": 0.0,
+      "edge_rate_limit_kv_reserve_usd": 0.25,
+      "total_usd": 0.25,
+      "typical_llm_api_competitor_usd": 72.0,
+      "cost_reduction_factor": 288.0
+    }
+  }
+}

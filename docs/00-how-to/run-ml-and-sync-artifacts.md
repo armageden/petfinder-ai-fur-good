@@ -23,7 +23,7 @@ Generate the reproducible Kaggle GPU notebook, run local synthetic verification 
 ## Steps
 
 1. Sync Python 3.12 dependencies with `uv sync --python 3.12`.
-2. Regenerate the Kaggle notebook with `uv run python scripts/build_notebook.py`.
+2. Regenerate the Kaggle notebook with `uv run python scripts/build_notebook.py` (every code cell is `ast.parse`-verified by `uv run pytest -v`).
 3. Run the local smoke pipeline: `uv run python -m furfund_ml.pipeline --smoke --out-dir artifacts --epochs 1`.
 4. Verify SHA256s, create sample test images, and emit the Vitest parity fixture: `uv run python scripts/sync_artifacts.py`.
 5. Run Python tests: `uv run pytest -v`.

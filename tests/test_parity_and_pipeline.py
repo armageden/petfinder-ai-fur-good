@@ -97,6 +97,8 @@ def test_full_smoke_pipeline_and_onnx_and_parity(tmp_path: Path) -> None:
 
 
 def test_kaggle_notebook_is_valid() -> None:
+    import ast
+
     repo_root = Path(__file__).resolve().parent.parent
     nb_path = repo_root / "notebooks" / "petfinder_ai_fur_good_pipeline.ipynb"
     assert nb_path.exists(), "Run `uv run python scripts/build_notebook.py` to generate notebook."
@@ -104,5 +106,8 @@ def test_kaggle_notebook_is_valid() -> None:
     nbf.validate(nb)
     assert len(nb.cells) >= 10
     combined_code = "\n".join(c.source for c in nb.cells if c.cell_type == "code")
+    for idx, cell in enumerate(nb.cells):
+        if cell.cell_type == "code":
+            ast.parse(cell.source, filename=f"{nb_path.name}:cell_{idx}")
     for mod in sorted((repo_root / "src" / "furfund_ml").glob("*.py")):
         assert mod.name in combined_code, f"Notebook missing embedded module {mod.name}"

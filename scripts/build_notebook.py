@@ -239,7 +239,7 @@ try:
 
     # (c) Fraud ablation synergy
     f_cv = manifest['summaries']['fraud_cv']
-    grp_names = ['Visual\nOnly', 'Behavioral\nOnly', 'Combined\nLGBM']
+    grp_names = ['Visual\\nOnly', 'Behavioral\\nOnly', 'Combined\\nLGBM']
     aucs = [
         f_cv['ablation_visual_dedup_only']['roc_auc'],
         f_cv['ablation_behavioral_only']['roc_auc'],

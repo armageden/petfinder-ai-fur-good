@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0",
+  "artifact_origin": "kaggle_trained",
+  "architecture": "Static Edge Hosting + Browser-Side ONNX Runtime (WASM/WebGPU) + Pure-JSON LightGBM",
+  "monthly_cost_per_1k_mau_usd": {
+    "browser_inference_usd": 0.0,
+    "static_asset_cdn_usd": 0.0,
+    "edge_rate_limit_kv_reserve_usd": 0.25,
+    "total_usd": 0.25,
+    "typical_llm_api_competitor_usd": 72.0,
+    "cost_reduction_factor": 288.0
+  },
+  "payment_rails": [
+    {
+      "rail": "DuitNow QR (Registered Malaysian NGO)",
+      "fee_pct": 0.0,
+      "fixed_rm": 0.0
+    },
+    {
+      "rail": "DuitNow QR (Standard Merchant)",
+      "fee_pct": 0.25,
+      "fixed_rm": 0.0
+    },
+    {
+      "rail": "Stripe Malaysia Card/FPX",
+      "fee_pct": 3.0,
+      "fixed_rm": 1.0
+    }
+  ],
+  "scenarios_per_1k_mau": [
+    {
+      "scenario": "Bear",
+      "donor_conversion_rate": 0.015,
+      "avg_donation_usd": 3.0,
+      "gross_raised_per_1k_mau_usd": 45.0,
+      "infra_plus_inference_cost_usd": 0.25,
+      "net_after_infra_duitnow_ngo_usd": 44.75,
+      "net_after_infra_stripe_my_usd": 40.1,
+      "margin_pct_duitnow_ngo": 99.44
+    },
+    {
+      "scenario": "Base",
+      "donor_conversion_rate": 0.035,
+      "avg_donation_usd": 5.0,
+      "gross_raised_per_1k_mau_usd": 175.0,
+      "infra_plus_inference_cost_usd": 0.25,
+      "net_after_infra_duitnow_ngo_usd": 174.75,
+      "net_after_infra_stripe_my_usd": 161.8,
+      "margin_pct_duitnow_ngo": 99.86
+    },
+    {
+      "scenario": "Bull",
+      "donor_conversion_rate": 0.06,
+      "avg_donation_usd": 6.0,
+      "gross_raised_per_1k_mau_usd": 360.0,
+      "infra_plus_inference_cost_usd": 0.25,
+      "net_after_infra_duitnow_ngo_usd": 359.75,
+      "net_after_infra_stripe_my_usd": 335.75,
+      "margin_pct_duitnow_ngo": 99.93
+    }
+  ]
+}
