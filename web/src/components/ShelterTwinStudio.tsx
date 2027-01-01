@@ -101,6 +101,9 @@ export function ShelterTwinStudio({
   const [posterName, setPosterName] = useState('Kopi');
   const [posterSpecies, setPosterSpecies] = useState<'Dog' | 'Cat'>('Dog');
   const [posterAgeMonths, setPosterAgeMonths] = useState(36);
+  const [posterSterilized, setPosterSterilized] = useState(2);
+  const [posterVaccinated, setPosterVaccinated] = useState(2);
+  const [posterDewormed, setPosterDewormed] = useState(2);
   const [posterGenerated, setPosterGenerated] = useState(false);
 
   const base = import.meta.env.BASE_URL || './';
@@ -220,6 +223,13 @@ export function ShelterTwinStudio({
   );
   const heroPhoto = validCampaignPhotos[0] ?? null;
 
+  const heroMilestone = useMemo(() => {
+    if (posterSterilized !== 1) return { label: 'Sterilization Sponsorship', rm: 60 };
+    if (posterVaccinated !== 1) return { label: 'Vaccination Boost', rm: 30 };
+    if (posterDewormed !== 1) return { label: 'Deworming Care Pack', rm: 15 };
+    return { label: 'Nutrition & Vet Care Pack', rm: 20 };
+  }, [posterSterilized, posterVaccinated, posterDewormed]);
+
   const heroRisk = useMemo(() => {
     if (!heroPhoto) return null;
     const link = extractVisionLink(heroPhoto.analysis, validCampaignPhotos.length, heroPhoto.url);
@@ -233,9 +243,9 @@ export function ShelterTwinStudio({
         Color1: 2,
         MaturitySize: 2,
         FurLength: 1,
-        Vaccinated: 2,
-        Dewormed: 2,
-        Sterilized: 2,
+        Vaccinated: posterVaccinated,
+        Dewormed: posterDewormed,
+        Sterilized: posterSterilized,
         Health: 1,
         Quantity: 1,
         Fee: 0,
@@ -250,7 +260,16 @@ export function ShelterTwinStudio({
       adoptionModel
     );
     return predictAdoptionFromJson(adoptionModel, feats).calibratedProb;
-  }, [heroPhoto, validCampaignPhotos.length, posterSpecies, posterAgeMonths, adoptionModel]);
+  }, [
+    heroPhoto,
+    validCampaignPhotos.length,
+    posterSpecies,
+    posterAgeMonths,
+    posterSterilized,
+    posterVaccinated,
+    posterDewormed,
+    adoptionModel,
+  ]);
 
   const heroTopTip = useMemo(() => {
     if (!heroPhoto) return '';
@@ -267,11 +286,20 @@ export function ShelterTwinStudio({
       ageMonths: posterAgeMonths,
       pawpularity: heroPhoto.analysis.pawpularity,
       longStayRisk: heroRisk,
-      milestoneLabel: 'Sterilization Sponsorship',
-      milestoneRm: 60,
+      milestoneLabel: heroMilestone.label,
+      milestoneRm: heroMilestone.rm,
       topTip: heroTopTip,
     });
-  }, [posterGenerated, heroPhoto, heroRisk, posterName, posterSpecies, posterAgeMonths, heroTopTip]);
+  }, [
+    posterGenerated,
+    heroPhoto,
+    heroRisk,
+    posterName,
+    posterSpecies,
+    posterAgeMonths,
+    heroMilestone,
+    heroTopTip,
+  ]);
 
   const lowestTraits = result
     ? [...result.traits].sort((a, b) => a.probability - b.probability).slice(0, 2)
@@ -422,7 +450,9 @@ export function ShelterTwinStudio({
                   <div className="row-between">
                     <span className="subsection-title">Local ONNX readout</span>
                     <span className="badge badge-pine">
-                      {result.inferenceMs.toFixed(0)} ms in-browser · $0.00 GPU
+                      {result.inferenceMs.toFixed(0)} ms inference
+                      {result.loadMs >= 50 ? ` (+${(result.loadMs / 1000).toFixed(1)}s cold load)` : ''}{' '}
+                      · $0.00 GPU
                     </span>
                   </div>
 
@@ -765,7 +795,49 @@ export function ShelterTwinStudio({
                     onChange={(e) => setPosterAgeMonths(Number(e.target.value) || 1)}
                   />
                 </div>
+                <div className="field">
+                  <label htmlFor="poster-sterilized">Sterilized</label>
+                  <select
+                    id="poster-sterilized"
+                    value={posterSterilized}
+                    onChange={(e) => setPosterSterilized(Number(e.target.value))}
+                  >
+                    <option value={1}>Yes</option>
+                    <option value={2}>No</option>
+                    <option value={3}>Not sure</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="poster-vaccinated">Vaccinated</label>
+                  <select
+                    id="poster-vaccinated"
+                    value={posterVaccinated}
+                    onChange={(e) => setPosterVaccinated(Number(e.target.value))}
+                  >
+                    <option value={1}>Yes</option>
+                    <option value={2}>No</option>
+                    <option value={3}>Not sure</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="poster-dewormed">Dewormed</label>
+                  <select
+                    id="poster-dewormed"
+                    value={posterDewormed}
+                    onChange={(e) => setPosterDewormed(Number(e.target.value))}
+                  >
+                    <option value={1}>Yes</option>
+                    <option value={2}>No</option>
+                    <option value={3}>Not sure</option>
+                  </select>
+                </div>
               </div>
+              <p className="small muted">
+                Recommended poster milestone:{' '}
+                <strong>
+                  {heroMilestone.label} · RM {heroMilestone.rm}
+                </strong>
+              </p>
 
               <div className="row">
                 {onSendToWidget && (

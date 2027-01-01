@@ -217,3 +217,47 @@ export function predictFraudFromJson(
 ): number {
   return evaluateLgbmTrees(model.trees, featureRow);
 }
+
+function clampInt(raw: string | null, fallback: number, min: number, max: number): number {
+  if (raw === null || raw.trim() === '') return fallback;
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+export function parseEmbedPetParams(
+  search: string,
+  fallback: AdoptionInput
+): { pet: AdoptionInput; petName: string | null } {
+  const params = new URLSearchParams(search);
+  const rawType = (params.get('type') ?? '').trim().toLowerCase();
+  const typeVal =
+    rawType === 'cat' || rawType === '2'
+      ? 2
+      : rawType === 'dog' || rawType === '1'
+        ? 1
+        : fallback.Type;
+
+  const rawDesc = params.get('desc');
+  const rawName = params.get('name');
+  const petName =
+    rawName && rawName.trim().length > 0 ? rawName.trim().slice(0, 32) : null;
+
+  return {
+    pet: {
+      ...fallback,
+      Type: typeVal,
+      Age: clampInt(params.get('age'), fallback.Age, 0, 240),
+      Color1: clampInt(params.get('color'), fallback.Color1 ?? 2, 1, 7),
+      Sterilized: clampInt(params.get('sterilized'), fallback.Sterilized, 1, 3),
+      Vaccinated: clampInt(params.get('vaccinated'), fallback.Vaccinated, 1, 3),
+      Dewormed: clampInt(params.get('dewormed'), fallback.Dewormed, 1, 3),
+      Health: clampInt(params.get('health'), fallback.Health, 1, 3),
+      Fee: clampInt(params.get('fee'), fallback.Fee, 0, 5000),
+      PhotoAmt: clampInt(params.get('photos'), fallback.PhotoAmt, 0, 30),
+      Description:
+        rawDesc !== null ? rawDesc.slice(0, 500) : fallback.Description,
+    },
+    petName,
+  };
+}

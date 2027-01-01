@@ -49,6 +49,14 @@ function sigmoid(x: number): number {
   return 1.0 / (1.0 + Math.exp(-Math.max(-50, Math.min(50, x))));
 }
 
+export async function warmVisionSession(onnxUrl: string): Promise<void> {
+  try {
+    await loadVisionSession(onnxUrl);
+  } catch {
+    // Silent background pre-warm; real user action surfaces any load error.
+  }
+}
+
 export async function loadVisionSession(onnxUrl: string): Promise<ort.InferenceSession> {
   if (cachedSession && cachedUrl === onnxUrl) {
     return cachedSession;
@@ -224,6 +232,7 @@ export interface VisionAnalysisResult {
   topTwins: RankedShelterTwin[];
   maxCatalogCosine: number;
   minCatalogHamming: number;
+  loadMs: number;
   inferenceMs: number;
 }
 
@@ -233,8 +242,12 @@ export async function runVisionInference(
   onnxUrl: string,
   normalization: 'imagenet' | 'minus_one_one' = 'minus_one_one'
 ): Promise<VisionAnalysisResult> {
-  const t0 = performance.now();
+  const alreadyLoaded = cachedSession !== null && cachedUrl === onnxUrl;
+  const tLoad = performance.now();
   const session = await loadVisionSession(onnxUrl);
+  const loadMs = alreadyLoaded ? 0 : performance.now() - tLoad;
+
+  const t0 = performance.now();
   const inputData = preprocessCanvasImage(img, normalization);
   const inputTensor = new ort.Tensor('float32', inputData, [1, 3, IMAGE_SIZE, IMAGE_SIZE]);
   const outputs = await session.run({ image: inputTensor });
@@ -290,6 +303,7 @@ export async function runVisionInference(
     topTwins: ranked.slice(0, 3),
     maxCatalogCosine: Math.max(0, maxCatalogCosine),
     minCatalogHamming,
+    loadMs,
     inferenceMs,
   };
 }

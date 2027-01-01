@@ -5,6 +5,7 @@ import {
   ListingWidgetSandbox,
   type LinkedVisionFeatures,
 } from './components/ListingWidgetSandbox';
+import { warmVisionSession } from './ml/vision';
 import { ShelterTwinStudio } from './components/ShelterTwinStudio';
 import type {
   AdoptionModelArtifact,
@@ -74,6 +75,11 @@ export function App() {
       cancelled = true;
     };
   }, [artBase]);
+
+  useEffect(() => {
+    if (!artifacts || isEmbedWidget) return;
+    void warmVisionSession(`${artBase}/pawpularity_multitask.onnx`);
+  }, [artifacts, isEmbedWidget, artBase]);
 
   if (loadError) {
     return (

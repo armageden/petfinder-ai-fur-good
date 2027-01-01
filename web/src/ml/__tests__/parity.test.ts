@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import fixture from './python_parity_fixture.json';
 import {
   extractAdoptionFeaturesForModel,
+  parseEmbedPetParams,
   predictAdoptionFromJson,
   predictFraudFromJson,
   scoreTfidfText,
@@ -82,5 +83,34 @@ describe('Python ↔ TypeScript ML Parity', () => {
       { feature_names: new Array(38).fill('f'), tfidf_model: mockTfidf }
     );
     expect(v2Feats).toHaveLength(38);
+  });
+
+  it('parses and safely clamps parameterized ?embed=widget query parameters', () => {
+    const fallback = fixture.adoption_cases[0].input as AdoptionInput;
+    const parsed = parseEmbedPetParams(
+      '?embed=widget&type=cat&age=4&sterilized=1&vaccinated=1&dewormed=1&fee=0&photos=5&name=Mochi',
+      fallback
+    );
+    expect(parsed.petName).toBe('Mochi');
+    expect(parsed.pet.Type).toBe(2);
+    expect(parsed.pet.Age).toBe(4);
+    expect(parsed.pet.Sterilized).toBe(1);
+    expect(parsed.pet.Vaccinated).toBe(1);
+    expect(parsed.pet.Dewormed).toBe(1);
+    expect(parsed.pet.Fee).toBe(0);
+    expect(parsed.pet.PhotoAmt).toBe(5);
+
+    const clamped = parseEmbedPetParams('?age=999&type=unknown&sterilized=notanumber&fee=-50&photos=99', fallback);
+    expect(clamped.petName).toBeNull();
+    expect(clamped.pet.Type).toBe(fallback.Type);
+    expect(clamped.pet.Age).toBe(240);
+    expect(clamped.pet.Sterilized).toBe(fallback.Sterilized);
+    expect(clamped.pet.Fee).toBe(0);
+    expect(clamped.pet.PhotoAmt).toBe(30);
+
+    const untouched = parseEmbedPetParams('', fallback);
+    expect(untouched.petName).toBeNull();
+    expect(untouched.pet.Age).toBe(fallback.Age);
+    expect(untouched.pet.Description).toBe(fallback.Description);
   });
 });

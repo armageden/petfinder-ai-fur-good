@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   extractAdoptionFeaturesForModel,
+  parseEmbedPetParams,
   predictAdoptionFromJson,
   scoreTfidfText,
 } from '../ml/lgbm';
@@ -63,7 +64,16 @@ export function ListingWidgetSandbox({
   normalization = 'minus_one_one',
 }: ListingWidgetSandboxProps) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [pet, setPet] = useState<AdoptionInput>(DEFAULT_PET);
+  const initialParsed = useMemo(
+    () =>
+      parseEmbedPetParams(
+        typeof window !== 'undefined' ? window.location.search : '',
+        DEFAULT_PET
+      ),
+    []
+  );
+  const [pet, setPet] = useState<AdoptionInput>(initialParsed.pet);
+  const embedPetName = initialParsed.petName;
   const [pledgedRm, setPledgedRm] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [localScoring, setLocalScoring] = useState(false);
@@ -143,8 +153,21 @@ export function ListingWidgetSandbox({
     }
   };
 
+  const embedQuery = new URLSearchParams({
+    embed: 'widget',
+    type: pet.Type === 2 ? 'cat' : 'dog',
+    age: String(pet.Age),
+    color: String(pet.Color1 ?? 2),
+    sterilized: String(pet.Sterilized),
+    vaccinated: String(pet.Vaccinated),
+    dewormed: String(pet.Dewormed),
+    health: String(pet.Health),
+    fee: String(pet.Fee),
+    photos: String(pet.PhotoAmt),
+  }).toString();
+
   const embedSnippet = `<iframe
-  src="${typeof window !== 'undefined' ? window.location.origin + window.location.pathname : 'https://example.github.io/petfinder-ai-fur-good/'}?embed=widget"
+  src="${typeof window !== 'undefined' ? window.location.origin + window.location.pathname : 'https://example.github.io/petfinder-ai-fur-good/'}?${embedQuery}"
   title="PawTwin AI Care-Funding Bar"
   style="width:100%;max-width:720px;height:210px;border:0;border-radius:10px;"
   loading="lazy"
@@ -208,6 +231,11 @@ export function ListingWidgetSandbox({
   if (embedOnly) {
     return (
       <div className="embed-shell stack">
+        {embedPetName && (
+          <p className="small muted">
+            <strong>{embedPetName}</strong> ({pet.Type === 2 ? 'Cat' : 'Dog'}, {pet.Age} months)
+          </p>
+        )}
         {widgetBar}
         <p className="small muted">
           Sandbox embed mode (synthetic/starter data only; zero calls to live PetFinder.my).
